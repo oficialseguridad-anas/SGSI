@@ -1,12 +1,12 @@
-import { SearchOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Empty, Input, Table, Tag, Typography } from 'antd';
+import { DownloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Button, Card, Empty, Input, Space, Table, Tag, Typography, message } from 'antd';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { ErrorCarga } from '../../../shared/components/ErrorCarga';
 import { normalizarTexto } from '../../../shared/utils/normalizarTexto';
 import { AplicabilidadFormModal } from '../components/AplicabilidadFormModal';
-import { fetchSoa } from '../api';
+import { descargarSoa, fetchSoa } from '../api';
 import type { AplicabilidadControl, CategoriaControl, EstadoImplementacion } from '../types';
 
 const ENCABEZADO_CATEGORIA: Record<CategoriaControl, string> = {
@@ -54,6 +54,11 @@ export function ControlesPage() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [aplicabilidadEditando, setAplicabilidadEditando] = useState<AplicabilidadControl | null>(null);
   const [busqueda, setBusqueda] = useState('');
+
+  const descargarMutation = useMutation({
+    mutationFn: descargarSoa,
+    onError: () => message.error('No se pudo descargar la declaración de aplicabilidad.'),
+  });
 
   function abrirEditar(aplicabilidad: AplicabilidadControl) {
     setAplicabilidadEditando(aplicabilidad);
@@ -213,7 +218,20 @@ export function ControlesPage() {
   ];
 
   return (
-    <Card title="Controles Anexo A — Declaración de Aplicabilidad (SoA)">
+    <Card
+      title="Controles Anexo A — Declaración de Aplicabilidad (SoA)"
+      extra={
+        <Space>
+          <Button
+            icon={<DownloadOutlined />}
+            loading={descargarMutation.isPending}
+            onClick={() => descargarMutation.mutate()}
+          >
+            Descargar SOA (FO-860-08)
+          </Button>
+        </Space>
+      }
+    >
       <ErrorCarga visible={isError} entidad="los controles" />
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <Input

@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -67,11 +66,11 @@ class Riesgo(TimeStampedModel):
         editable=False, default=0, verbose_name='Riesgo inherente', db_column='riesgoInherente'
     )
     propietarios_riesgo = models.ManyToManyField(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         blank=True,
         related_name='riesgos_propios',
         verbose_name='Propietarios del riesgo',
-        db_table='riesgoPropietarios',
+        db_table='riesgoPropietariosEmpleado',
     )
     controles = models.ManyToManyField(
         'controles.Control', blank=True, related_name='riesgos', db_table='riesgoControles'
@@ -145,11 +144,11 @@ class TratamientoRiesgo(TimeStampedModel):
         blank=True, verbose_name='Recursos necesarios', db_column='recursosNecesarios'
     )
     responsables = models.ManyToManyField(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         blank=True,
         related_name='tratamientos_asignados',
         verbose_name='Responsables',
-        db_table='tratamientoRiesgoResponsables',
+        db_table='tratamientoRiesgoResponsablesEmpleado',
     )
     fecha_limite = models.DateField(
         null=True, blank=True, verbose_name='Fecha límite (plazo)', db_column='fechaLimite'

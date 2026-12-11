@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -138,11 +137,11 @@ class SeguimientoHallazgo(TimeStampedModel):
         null=True, blank=True, verbose_name='Fecha compromiso', db_column='fechaCompromiso'
     )
     responsables = models.ManyToManyField(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         blank=True,
         related_name='seguimientos_hallazgo_asignados',
         verbose_name='Responsables',
-        db_table='seguimientoHallazgoResponsables',
+        db_table='seguimientoHallazgoResponsablesEmpleado',
     )
     fecha_seguimiento = models.DateField(
         null=True, blank=True, verbose_name='Fecha de seguimiento', db_column='fechaSeguimiento'

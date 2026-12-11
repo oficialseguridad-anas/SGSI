@@ -1,4 +1,4 @@
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Col, Empty, Input, Popconfirm, Row, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { useMemo, useState } from 'react';
@@ -9,6 +9,7 @@ import { normalizarTexto } from '../../../shared/utils/normalizarTexto';
 import { fetchActivos } from '../../activos/api';
 import { ActivoDetalleModal } from '../../activos/components/ActivoDetalleModal';
 import type { Activo } from '../../activos/types';
+import { DescargarMatrizRiesgosModal } from '../components/DescargarMatrizRiesgosModal';
 import { GestionarTratamientoModal } from '../components/GestionarTratamientoModal';
 import { MapaCalorRiesgosModal } from '../components/MapaCalorRiesgosModal';
 import { PrevisualizarEvidenciasModal } from '../components/PrevisualizarEvidenciasModal';
@@ -117,6 +118,7 @@ export function RiesgosPage() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [riesgoEditando, setRiesgoEditando] = useState<Riesgo | null>(null);
   const [mapaCalorAbierto, setMapaCalorAbierto] = useState(false);
+  const [descargarMatrizAbierto, setDescargarMatrizAbierto] = useState(false);
   const [tratamientoModalAbierto, setTratamientoModalAbierto] = useState(false);
   const [riesgoParaTratamiento, setRiesgoParaTratamiento] = useState<Riesgo | null>(null);
   const [previsualizarAbierto, setPrevisualizarAbierto] = useState(false);
@@ -385,6 +387,9 @@ export function RiesgosPage() {
       title="Riesgos"
       extra={
         <Space>
+          <Button icon={<DownloadOutlined />} onClick={() => setDescargarMatrizAbierto(true)}>
+            Descargar matriz (FO-440-14)
+          </Button>
           <Button onClick={() => setMapaCalorAbierto(true)}>Ver mapa de calor</Button>
           {hasPerm('riesgos.add_riesgo') && (
             <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>Nuevo riesgo</Button>
@@ -457,6 +462,7 @@ export function RiesgosPage() {
       />
       <RiesgoFormModal open={modalAbierto} riesgo={riesgoEditando} onClose={() => setModalAbierto(false)} />
       <MapaCalorRiesgosModal open={mapaCalorAbierto} onClose={() => setMapaCalorAbierto(false)} />
+      <DescargarMatrizRiesgosModal open={descargarMatrizAbierto} onClose={() => setDescargarMatrizAbierto(false)} />
       <GestionarTratamientoModal
         open={tratamientoModalAbierto}
         riesgo={riesgoParaTratamiento}

@@ -1,4 +1,5 @@
 import { apiClient } from '../../shared/api/client';
+import { descargarArchivo } from '../../shared/api/descargarArchivo';
 import type { AplicabilidadControl, AplicabilidadInput, Control, NumeralNorma } from './types';
 
 export async function fetchSoa() {
@@ -19,4 +20,8 @@ export async function fetchNumeralesNorma() {
 export async function actualizarAplicabilidad(id: number, payload: AplicabilidadInput) {
   const { data } = await apiClient.put<AplicabilidadControl>(`/soa/${id}/`, payload);
   return data;
+}
+
+export async function descargarSoa() {
+  await descargarArchivo('/soa/soa-xlsx/', 'FO-860-08_Declaracion_de_aplicabilidad.xlsx');
 }

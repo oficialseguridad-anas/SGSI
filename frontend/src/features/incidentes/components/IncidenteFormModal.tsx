@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, DatePicker, Form, Input, Modal, Popconfirm, Select, TimePicker, Typography, Upload, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
-import { fetchUsuarios } from '../../accounts/api';
+import { fetchEmpleados } from '../../accounts/api';
 import { descargarArchivo, nombreDeArchivo } from '../../../shared/api/descargarArchivo';
 import {
   actualizarIncidente,
@@ -33,7 +33,14 @@ export function IncidenteFormModal({ open, incidente, onClose }: Props) {
   const [archivosExistentes, setArchivosExistentes] = useState<ArchivoAdjuntoIncidente[]>([]);
   const queryClient = useQueryClient();
 
-  const { data: usuarios } = useQuery({ queryKey: ['usuarios'], queryFn: fetchUsuarios, enabled: open });
+  // Empleado (directorio de personas de la organización) y no Usuario (cuenta de
+  // acceso) — la mayoría de responsables de un incidente no tienen por qué tener una
+  // cuenta con login en el sistema.
+  const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
+  const opcionesEmpleados = empleados?.results.map((e) => ({
+    value: e.id,
+    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
+  }));
 
   useEffect(() => {
     if (!open) return;
@@ -138,11 +145,7 @@ export function IncidenteFormModal({ open, incidente, onClose }: Props) {
             rules={[{ required: true, message: 'Selecciona el responsable' }]}
             style={{ flex: 1 }}
           >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }))}
-            />
+            <Select showSearch optionFilterProp="label" options={opcionesEmpleados} />
           </Form.Item>
           <Form.Item
             name="registrado_por"
@@ -150,11 +153,7 @@ export function IncidenteFormModal({ open, incidente, onClose }: Props) {
             rules={[{ required: true, message: 'Selecciona quién registra' }]}
             style={{ flex: 1 }}
           >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }))}
-            />
+            <Select showSearch optionFilterProp="label" options={opcionesEmpleados} />
           </Form.Item>
         </div>
         <Form.Item label="Soportes">

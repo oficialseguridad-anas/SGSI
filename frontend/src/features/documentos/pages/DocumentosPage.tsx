@@ -112,7 +112,7 @@ export function DocumentosPage() {
         documento.codigo,
         documento.titulo,
         NOMBRE_TIPO[documento.tipo],
-        documento.propietario_nombre,
+        ...documento.propietarios_nombres,
       ];
       return campos.some((campo) => campo && normalizarTexto(campo).includes(termino));
     });
@@ -189,7 +189,21 @@ export function DocumentosPage() {
       key: 'estado',
       render: (estado: EstadoDocumento) => <Tag color={COLOR_ESTADO[estado]}>{estado}</Tag>,
     },
-    { title: 'Propietario', dataIndex: 'propietario_nombre', key: 'propietario_nombre' },
+    {
+      title: 'Propietario(s)',
+      dataIndex: 'propietarios_nombres',
+      key: 'propietarios_nombres',
+      render: (nombres: string[]) =>
+        nombres.length ? (
+          <Space size={[4, 4]} wrap>
+            {nombres.map((n) => (
+              <Tag key={n}>{n}</Tag>
+            ))}
+          </Space>
+        ) : (
+          '—'
+        ),
+    },
     { title: 'Próxima revisión', dataIndex: 'fecha_proxima_revision', key: 'fecha_proxima_revision' },
     {
       title: 'Archivo',

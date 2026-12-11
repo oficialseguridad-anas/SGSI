@@ -12,10 +12,10 @@ from .serializers import DocumentoSerializer, VersionDocumentoSerializer
 
 
 class DocumentoViewSet(DescargaArchivoMixin, viewsets.ModelViewSet):
-    queryset = Documento.objects.select_related('propietario', 'aprobado_por').prefetch_related('versiones').all()
+    queryset = Documento.objects.prefetch_related('propietarios', 'aprobadores', 'versiones').all()
     serializer_class = DocumentoSerializer
     permission_classes = [IsAuthenticated, DjangoModelPermissions]
-    filterset_fields = ['tipo', 'estado', 'propietario']
+    filterset_fields = ['tipo', 'estado', 'propietarios']
     search_fields = ['codigo', 'titulo']
     ordering_fields = ['codigo', 'fecha_aprobacion', 'fecha_proxima_revision']
 

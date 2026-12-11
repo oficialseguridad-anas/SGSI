@@ -1,4 +1,5 @@
 import { apiClient } from '../../shared/api/client';
+import { descargarArchivo } from '../../shared/api/descargarArchivo';
 import type {
   ArchivoAdjuntoTratamiento,
   Amenaza,
@@ -69,4 +70,20 @@ export async function subirArchivoTratamiento(tratamientoId: number, archivo: Fi
 
 export async function eliminarArchivoTratamiento(id: number) {
   await apiClient.delete(`/archivos-adjuntos-tratamiento/${id}/`);
+}
+
+export interface FiltrosMatrizRiesgos {
+  niveles?: string[];
+  estados?: string[];
+}
+
+export async function descargarMatrizRiesgos(filtros: FiltrosMatrizRiesgos = {}) {
+  const params = new URLSearchParams();
+  filtros.niveles?.forEach((nivel) => params.append('nivel', nivel));
+  filtros.estados?.forEach((estado) => params.append('estado', estado));
+  const query = params.toString();
+  await descargarArchivo(
+    `/riesgos/matriz-xlsx/${query ? `?${query}` : ''}`,
+    'FO-440-14_Matriz_de_riesgos_por_activo.xlsx',
+  );
 }

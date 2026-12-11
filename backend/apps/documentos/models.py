@@ -54,17 +54,11 @@ class Documento(TimeStampedModel):
     sub_proceso = models.CharField(max_length=10, blank=True, verbose_name='Sub proceso', db_column='subProceso')
     version_actual = models.CharField(max_length=10, default='1.0', db_column='versionActual')
     estado = models.CharField(max_length=15, choices=Estado.choices, default=Estado.BORRADOR)
-    propietario = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='documentos_propios',
-        db_column='propietarioId',
+    propietarios = models.ManyToManyField(
+        'accounts.Empleado', blank=True, related_name='documentos_propios', db_table='documentoPropietarios',
     )
-    aprobado_por = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='documentos_aprobados',
-        db_column='aprobadoPorId',
+    aprobadores = models.ManyToManyField(
+        'accounts.Empleado', blank=True, related_name='documentos_aprobados', db_table='documentoAprobadores',
     )
     archivo = models.FileField(
         upload_to=ruta_archivo_documento, blank=True, max_length=255,

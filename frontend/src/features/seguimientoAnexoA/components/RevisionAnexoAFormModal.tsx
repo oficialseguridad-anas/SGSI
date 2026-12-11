@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DatePicker, Form, Input, Modal, Select, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
-import { fetchUsuarios } from '../../accounts/api';
+import { fetchEmpleados } from '../../accounts/api';
 import type { ApiRevisionAnexoA } from '../api';
 import type { RevisionAnexoA, RevisionAnexoAInput } from '../types';
 
@@ -20,7 +20,7 @@ interface Props {
 export function RevisionAnexoAFormModal({ open, revision, onClose, api, responsableLabel, queryKeyRevisiones }: Props) {
   const [form] = Form.useForm<FormValues>();
   const queryClient = useQueryClient();
-  const { data: usuarios } = useQuery({ queryKey: ['usuarios'], queryFn: fetchUsuarios, enabled: open });
+  const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
 
   useEffect(() => {
     if (!open) return;
@@ -53,7 +53,10 @@ export function RevisionAnexoAFormModal({ open, revision, onClose, api, responsa
     onError: () => message.error('No se pudo guardar la revisión. Revisa los datos e intenta de nuevo.'),
   });
 
-  const opcionesUsuarios = usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }));
+  const opcionesEmpleados = empleados?.results.map((e) => ({
+    value: e.id,
+    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
+  }));
 
   return (
     <Modal
@@ -78,14 +81,14 @@ export function RevisionAnexoAFormModal({ open, revision, onClose, api, responsa
           label="Revisor / Oficial de Seguridad"
           rules={[{ required: true, message: 'Selecciona el revisor' }]}
         >
-          <Select showSearch optionFilterProp="label" options={opcionesUsuarios} />
+          <Select showSearch optionFilterProp="label" options={opcionesEmpleados} />
         </Form.Item>
         <Form.Item
           name="responsable"
           label={responsableLabel}
           rules={[{ required: true, message: 'Selecciona el responsable' }]}
         >
-          <Select showSearch optionFilterProp="label" options={opcionesUsuarios} />
+          <Select showSearch optionFilterProp="label" options={opcionesEmpleados} />
         </Form.Item>
         <Form.Item name="muestra_seleccionada" label="Muestra seleccionada">
           <Input placeholder="Ej. 5 de 20 controles / evidencias del último trimestre" />

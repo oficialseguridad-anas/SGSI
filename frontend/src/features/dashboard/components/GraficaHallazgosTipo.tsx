@@ -4,25 +4,46 @@ import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
 import { fetchHallazgos } from '../../auditorias/api';
 
+// Categorías mutuamente excluyentes: un hallazgo puede tener a la vez los tipos "No
+// conformidad" y "Acción de mejora" (tipos es un M2M), así que clasificar por tipo
+// directamente duplica el conteo y los porcentajes no cuadran con el total. Aquí cada
+// hallazgo cae en una sola de estas tres categorías, por lo que las barras sí suman el
+// total de hallazgos mostrado.
 const ESTILO = {
-  NC: { color: '#eb6834', claro: '#f6b48f', etiqueta: 'No conformidad' },
-  AM: { color: '#2a78d6', claro: '#9ec5f4', etiqueta: 'Acción de mejora' },
+  SOLO_NC: { color: '#eb6834', claro: '#f6b48f', etiqueta: 'Solo No conformidad', descripcion: 'Solo No conformidad' },
+  SOLO_AM: { color: '#2a78d6', claro: '#9ec5f4', etiqueta: 'Solo Acción de mejora', descripcion: 'Solo Acción de mejora' },
+  AMBOS: {
+    color: '#7a4ac2',
+    claro: '#c9b3ed',
+    etiqueta: 'Ambos tipos',
+    descripcion: 'No conformidad y Acción de mejora',
+  },
 };
-const ORDEN: (keyof typeof ESTILO)[] = ['NC', 'AM'];
+const ORDEN: (keyof typeof ESTILO)[] = ['SOLO_NC', 'SOLO_AM', 'AMBOS'];
 
 export function GraficaHallazgosTipo() {
   const { data, isLoading } = useQuery({ queryKey: ['hallazgos'], queryFn: fetchHallazgos });
   const [vistaTabla, setVistaTabla] = useState(false);
 
   const { conteos, totalHallazgos } = useMemo(() => {
-    const base = { NC: 0, AM: 0 };
+    const base = { SOLO_NC: 0, SOLO_AM: 0, AMBOS: 0 };
     const hallazgos = data?.results ?? [];
+    let total = 0;
     for (const hallazgo of hallazgos) {
-      for (const codigo of hallazgo.tipos_codigos) {
-        if (codigo === 'NC' || codigo === 'AM') base[codigo] += 1;
+      const esNC = hallazgo.tipos_codigos.includes('NC');
+      const esAM = hallazgo.tipos_codigos.includes('AM');
+      if (esNC && esAM) {
+        base.AMBOS += 1;
+        total += 1;
+      } else if (esNC) {
+        base.SOLO_NC += 1;
+        total += 1;
+      } else if (esAM) {
+        base.SOLO_AM += 1;
+        total += 1;
       }
     }
-    return { conteos: base, totalHallazgos: hallazgos.length };
+    return { conteos: base, totalHallazgos: total };
   }, [data]);
 
   const opcionGrafica = useMemo(
@@ -40,7 +61,9 @@ export function GraficaHallazgosTipo() {
         formatter: (params: Array<{ name: string; value: number }>) => {
           const p = params[0];
           const porcentaje = totalHallazgos ? Math.round((p.value / totalHallazgos) * 100) : 0;
-          return `<strong>${p.value}</strong> hallazgos · ${p.name} (${porcentaje}% de los ${totalHallazgos})`;
+          const clave = ORDEN.find((k) => ESTILO[k].etiqueta === p.name);
+          const descripcion = clave ? ESTILO[clave].descripcion : p.name;
+          return `<strong>${p.value}</strong> hallazgos · ${descripcion} (${porcentaje}% de los ${totalHallazgos})`;
         },
       },
       xAxis: { type: 'value' as const, show: false },
@@ -128,7 +151,7 @@ export function GraficaHallazgosTipo() {
                       marginRight: 8,
                     }}
                   />
-                  {ESTILO[clave].etiqueta}
+                  {ESTILO[clave].descripcion}
                 </td>
                 <td style={{ padding: '6px 8px', fontVariantNumeric: 'tabular-nums' }}>{conteos[clave]}</td>
                 <td style={{ padding: '6px 8px', fontVariantNumeric: 'tabular-nums' }}>
@@ -142,7 +165,7 @@ export function GraficaHallazgosTipo() {
         <ReactECharts
           option={opcionGrafica}
           style={{ height: 260, width: '100%' }}
-          aria-label={`Hallazgos por tipo, de ${totalHallazgos} hallazgos: ${ORDEN.map((k) => `${ESTILO[k].etiqueta} ${conteos[k]}`).join(', ')}`}
+          aria-label={`Hallazgos por tipo, de ${totalHallazgos} hallazgos: ${ORDEN.map((k) => `${ESTILO[k].descripcion} ${conteos[k]}`).join(', ')}`}
         />
       )}
     </div>

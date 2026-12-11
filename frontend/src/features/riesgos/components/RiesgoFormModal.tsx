@@ -2,7 +2,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Divider, Form, Input, Modal, Radio, Select, Space, Tag, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
-import { fetchUsuarios } from '../../accounts/api';
+import { fetchEmpleados } from '../../accounts/api';
 import { fetchActivos } from '../../activos/api';
 import { fetchControlesCatalogo } from '../../controles/api';
 import { crearAmenaza, crearRiesgo, fetchAmenazas, actualizarRiesgo } from '../api';
@@ -30,7 +30,13 @@ export function RiesgoFormModal({ open, riesgo, onClose }: Props) {
 
   const { data: activos } = useQuery({ queryKey: ['activos'], queryFn: fetchActivos, enabled: open });
   const { data: amenazas } = useQuery({ queryKey: ['amenazas'], queryFn: fetchAmenazas, enabled: open });
-  const { data: usuarios } = useQuery({ queryKey: ['usuarios'], queryFn: fetchUsuarios, enabled: open });
+  // Empleado (no Usuario): un propietario de riesgo no necesariamente tiene cuenta de
+  // acceso al sistema.
+  const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
+  const opcionesEmpleados = empleados?.results.map((e) => ({
+    value: e.id,
+    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
+  }));
   const { data: controles } = useQuery({
     queryKey: ['controles-catalogo'],
     queryFn: fetchControlesCatalogo,
@@ -206,12 +212,7 @@ export function RiesgoFormModal({ open, riesgo, onClose }: Props) {
           label="Propietarios del riesgo"
           rules={[{ required: true, message: 'Selecciona al menos un propietario' }]}
         >
-          <Select
-            mode="multiple"
-            showSearch
-            optionFilterProp="label"
-            options={usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }))}
-          />
+          <Select mode="multiple" showSearch optionFilterProp="label" options={opcionesEmpleados} />
         </Form.Item>
         <Form.Item name="controles" label="Controles asociados">
           <Select

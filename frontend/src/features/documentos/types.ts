@@ -43,10 +43,10 @@ export interface Documento {
   sub_proceso: string;
   version_actual: string;
   estado: EstadoDocumento;
-  propietario: number;
-  propietario_nombre: string;
-  aprobado_por: number | null;
-  aprobado_por_nombre: string | null;
+  propietarios: number[];
+  propietarios_nombres: string[];
+  aprobadores: number[];
+  aprobadores_nombres: string[];
   archivo: string | null;
   fecha_aprobacion: string | null;
   fecha_proxima_revision: string | null;
@@ -61,8 +61,8 @@ export interface DocumentoInput {
   sub_proceso: string;
   version_actual: string;
   estado: EstadoDocumento;
-  propietario: number;
-  aprobado_por: number | null;
+  propietarios: number[];
+  aprobadores: number[];
   fecha_aprobacion: string | null;
   fecha_proxima_revision: string | null;
   archivo: File | null;

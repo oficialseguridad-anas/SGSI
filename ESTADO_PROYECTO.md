@@ -297,6 +297,28 @@ Stop-Process -Id <ese_numero> -Force
   92 respuestas en blanco generadas → responder una → verificar
   `porcentaje_general` y `porcentajes_por_control` → finalizar → eliminar sin
   dejar huérfanos), sin dejar datos de prueba.
+- **Escala ampliada a C/CP/NC/NE/NA (2026-11-03, a pedido del usuario)**: la
+  tabla "Criterios para calificar el resultado" (`TablaCriteriosResultado.tsx`)
+  no tenía forma de marcar un criterio como no aplicable al contexto/alcance
+  de la entidad. Se agregó el valor **NA - No aplica** en los 4 checklists del
+  Anexo A (Organizacionales/Físicos/Tecnológicos vía
+  `RespuestaChecklistAnexoABase.Resultado`, y Personas vía su propio
+  `RespuestaChecklistPersonas.Resultado`, que es un enum duplicado, no
+  heredado — hay que tocar los dos si se vuelve a tocar la escala). Decisión
+  de diseño clave: **NA se excluye del cálculo de % de cumplimiento** (no
+  cuenta como 0 ni como 100) tanto en `porcentaje_general`/
+  `porcentajes_por_control` (backend, `RevisionAnexoABase` y
+  `RevisionPersonas`, filtrando `resultado != 'NA'` antes de promediar) como
+  en `calcularPorcentaje()` del frontend (`ChecklistAnexoAModal.tsx` y
+  `ChecklistPersonasModal.tsx`, misma lógica duplicada en ambos). Un control
+  donde todas sus preguntas quedan en NA simplemente no aparece en
+  `porcentajes_por_control`. El frontend ya no necesitó tocar el `<Select>`
+  de resultado ni la tabla de criterios: ambos se arman dinámicamente a
+  partir de `ORDEN_RESULTADO_CHECKLIST`/`NOMBRE_RESULTADO_CHECKLIST`/
+  `CRITERIO_RESULTADO_CHECKLIST` (`resultadoChecklist.ts`), así que agregar
+  `'NA'` ahí alcanzó para propagarlo a todo. Se generó y aplicó la migración
+  `0019_alter_respuestachecklistfisicos_resultado_and_more` (solo amplía las
+  choices del `CharField`, sin tocar datos existentes).
 
 ### Revisión por la Dirección (ISO/IEC 27001:2022, cláusula 9.3)
 - Primer ítem del roadmap de gap-analysis (sección 0) — no existía ningún
@@ -1791,6 +1813,223 @@ Stop-Process -Id <ese_numero> -Force
   etiqueta, clic hace toggle de un filtro sobre la tabla, con tag "Filtrando
   por: X" cerrable junto al buscador.
 
+### Matriz de incidentes — Responsable/Registrado por ahora son Empleado (2026-11-17, a pedido del usuario)
+- Antes, `Incidente.responsable` e `Incidente.registrado_por`
+  (`backend/apps/incidentes/models.py`) eran FK a `Usuario` (cuenta con login) — el
+  `<Select>` del formulario (`IncidenteFormModal.tsx`) solo dejaba elegir entre los
+  ~11 usuarios con acceso al sistema, cuando el responsable real de un incidente casi
+  siempre es un empleado cualquiera de la organización (364 en el directorio), tenga o
+  no cuenta. Se cambiaron ambos campos a FK de **`accounts.Empleado`** — mismo
+  criterio que ya usan Programa de Auditoría, Revisión por la Dirección, etc.
+  (`fetchEmpleados()`, patrón `${nombre_completo} (${cargo})`).
+- **Migración de datos real** (`incidentes/migrations/
+  0002_responsable_empleado_en_vez_de_usuario.py`), no trivial porque ya había 21
+  incidentes reales cargados: se agregaron 2 campos FK a Empleado en paralelo
+  (nullable, columnas temporales), un `RunPython` tradujo cada
+  `responsable`/`registrado_por` existente a su `Usuario.empleado` vinculado (los 3
+  usuarios en uso ya tenían Empleado asociado; si alguno no lo tuviera, se crea uno a
+  partir de sus propios datos para no perder el registro), se eliminaron los campos
+  viejos (FK a Usuario) y se renombraron los nuevos a los nombres y `db_column`
+  (`responsableId`/`registradoPorId`) originales. Verificado end-to-end contra el
+  servidor real tras migrar: los 21 incidentes conservaron su responsable/registrado
+  por correctos (`responsable_nombre`/`registrado_por_nombre` en la respuesta de la
+  API), y `/empleados/` sigue devolviendo los 364 en una sola página
+  (`PAGE_SIZE=500` > 364, no hace falta paginar el `<Select>`).
+- La columna `Responsable`/`Registro por` de la tabla (`IncidentesPage.tsx`) no
+  necesitó cambios: ya mostraba `responsable_nombre`/`registrado_por_nombre`
+  (`SerializerMethodField`-like vía `source='responsable.nombre_completo'`), que
+  sigue funcionando igual apuntando a Empleado en vez de Usuario.
+
+### Riesgos — Botón "Descargar matriz (FO-440-14)" (2026-11-18, a pedido del usuario)
+- El usuario aportó el formato institucional real en la raíz del repo
+  (`MT-440-14-Matriz de Riesgos Por Activo V 1.0.xlsx`) y pidió poder descargar los
+  riesgos del sistema ya volcados en ese formato exacto — mismo criterio que el
+  Listado Maestro de Documentos y el Informe de Auditoría Interna: **se regenera en
+  caliente en cada descarga a partir de la plantilla real**, nunca un archivo
+  "congelado" aparte que se desactualice. La plantilla se copió a
+  `backend/apps/riesgos/excel_templates/` (mismo patrón de carpeta que
+  `auditorias`/`documentos`).
+- Nuevo `backend/apps/riesgos/excel_builder_matriz.py` (`generar_matriz_riesgos_xlsx()`)
+  y acción `GET /riesgos/matriz-xlsx/` (`RiesgoViewSet.matriz_xlsx`, hereda los mismos
+  permisos del viewset). Frontend: `descargarMatrizRiesgos()` en
+  `features/riesgos/api.ts` + botón en el header de `RiesgosPage.tsx` (junto a "Ver
+  mapa de calor"), con el mismo patrón `useMutation` + `descargarArchivo()` que ya usa
+  el Listado Maestro de Documentos.
+- **Una fila por `Riesgo`** (hoja "Evaluacion - Tratamiento" de la plantilla), no por
+  Activo ni por Tratamiento: un riesgo puede afectar varios activos a la vez (9 de los
+  25 riesgos reales lo hacen) — se listan todos en la celda B:C combinada, uno por
+  línea (mismo criterio que la columna "Activos" en tags de `RiesgosPage.tsx`). Hoy
+  cada riesgo tiene siempre exactamente 1 `TratamientoRiesgo`, pero el generador no
+  asume esa relación 1:1: toma el **más reciente** (mayor `id`) si hubiera varios —
+  mismo criterio de "último tratamiento" que `ultimoTratamientoDe()` en
+  `RiesgosPage.tsx` (se corrigió de "el primero" a "el último" al agregar los
+  filtros de abajo, justamente para que el estado exportado coincida siempre con
+  el que se ve en pantalla) — y deja en blanco las columnas de tratamiento si no
+  hay ninguno.
+- La plantilla trae pre-armadas y pre-formateadas (fuente, bordes, celda B:C
+  combinada) exactamente 25 filas de datos (6 a 30) — **coincide con el total actual
+  de riesgos**, pero no por eso se asumió fijo: si en el futuro hay más de 25, el
+  generador clona el estilo + la combinación B:C de la fila 30 para cada fila
+  adicional (mismo patrón que `_copiar_estilo_fila` en
+  `excel_builder_informe.py`, pero sin desarmar/rearmar merges existentes porque aquí
+  cada fila es independiente, no un bloque multi-fila).
+- Mapeo de columnas verificado contra la plantilla real (fila 5 = encabezados):
+  B:C=Activo(s), D=Amenaza, E=Impacto, F=Probabilidad, G=Riesgo Inherente,
+  H=Nivel de Riesgo (`riesgo.nivel_de_riesgo.value`, en mayúsculas sin tilde —
+  coincide con el formato condicional ya armado en la plantilla para colorear
+  BAJO/MEDIO/ALTO/CRITICO), I=Opción de Tratamiento, J=Justificación (
+  `riesgo.descripcion`), K=Controles Anexo A (códigos separados por coma),
+  L=Acción de Mitigación, M=Recursos Necesarios, N=Propietario(s) del Riesgo,
+  O=Plazo (`fecha_limite`, con `number_format='DD/MM/YYYY'` — una celda de fecha
+  nueva necesita su propio formato, si no Excel la muestra como número de serie),
+  P/Q=Impacto/Prob. residual, R=Riesgo Residual, S=Nivel de Riesgo residual,
+  T=Evidencias Esperadas, U=Fecha de Seguimiento (`fecha_cierre` — su propio
+  `verbose_name` en el modelo ya es literalmente "Fecha de Seguimiento", no
+  `fecha_proximo_seguimiento`). Probado contra los 25 riesgos reales: valores,
+  fusiones de celdas (28 originales, intactas) y las 2 imágenes del encabezado
+  (logo institucional) se conservan correctos tras generar y volver a abrir el
+  archivo.
+- **Filtros de descarga por nivel de riesgo/estado de tratamiento (2026-11-18,
+  mismo día, a pedido del usuario)**: el botón ahora abre
+  `DescargarMatrizRiesgosModal.tsx` (2 `<Select mode="multiple">` — Nivel de riesgo,
+  Estado del tratamiento; vacío = sin filtrar ese criterio) en vez de descargar
+  directo. `descargarMatrizRiesgos({ niveles, estados })` en `api.ts` arma los query
+  params (`?nivel=ALTO&nivel=CRITICO&estado=VENCIDO`, repetidos, no CSV) sobre la
+  misma ruta `/riesgos/matriz-xlsx/`.
+  - Primer intento incluía un tercer filtro por **Proceso** (vía
+    `Activo.direccion.proceso`, con `.filter(activos__direccion__proceso_id__in=...)`
+    como único filtro de base de datos real — nivel y estado son properties
+    calculadas en Python, no campos, así que se filtran con una list-comprehension
+    después de traer el queryset) — **se quitó a pedido explícito del usuario el
+    mismo día**, justo después de implementarlo. Si se vuelve a pedir, el commit
+    anterior a esta nota tiene la implementación completa ya probada.
+  - Backend: `matriz_xlsx` lee `request.query_params.getlist('nivel'/'estado')` y
+    se los pasa a `generar_matriz_riesgos_xlsx(niveles=, estados=)`.
+  - El filtro de estado usa `_estado_tratamiento(riesgo)` (nueva función, antes no
+    existía): último tratamiento del riesgo, o `'SIN_TRATAMIENTO'` si no tiene
+    ninguno — **tuvo que existir también `'SIN_TRATAMIENTO'`** como opción
+    seleccionable en el modal aunque hoy los 25 riesgos reales siempre tengan
+    tratamiento (0 en ese estado), para cubrir el caso futuro.
+  - Verificado end-to-end contra los 25 riesgos reales vía `curl` con JWT real:
+    sin filtros → 25 filas; `nivel=ALTO&nivel=CRITICO` → 15; `estado=PENDIENTE` → 0
+    filas (confirmado aparte que ningún riesgo real está hoy en Pendiente — 16
+    Completado + 9 Vencido = 25 — para descartar que fuera un bug del filtro y no
+    un resultado real).
+
+### Controles (SOA) — Botón "Descargar SOA (FO-860-08)" (2026-11-20, a pedido del usuario)
+- Mismo patrón exacto que la Matriz de Riesgos: el usuario aportó el formato real en
+  la raíz del repo (`MT-860-08-Matriz Declaracion de Aplicabilidad NTC ISO IEC 27001
+  V 2.0.xlsx`), copiado a `backend/apps/controles/excel_templates/`. Nuevo
+  `backend/apps/controles/excel_builder_soa.py` (`generar_soa_xlsx()`) y acción
+  `GET /soa/soa-xlsx/` (`AplicabilidadControlViewSet.soa_xlsx`, hereda los permisos
+  del viewset). Frontend: `descargarSoa()` en `features/controles/api.ts` + botón en
+  el header de `ControlesPage.tsx` (`extra` del `Card`), con el mismo patrón
+  `useMutation` + `descargarArchivo()`. A diferencia de Riesgos, el usuario no pidió
+  filtros acá — siempre exporta el universo completo (los 93 controles).
+- **Sin clonado de filas, a diferencia de los otros builders**: `Control` es un
+  catálogo fijo (93 controles Anexo A, sembrado por migración, de solo lectura en
+  operación — no se agregan ni eliminan controles en uso normal), y la hoja
+  `'ISO IEC 27001'` de la plantilla ya trae exactamente esas 93 filas pre-armadas
+  (merge `C:D` por fila incluido), agrupadas en 4 bloques con su propia fila de
+  encabezado de categoría, hoy vacía en la plantilla real:
+  - ORGANIZACIONAL: fila de encabezado 7, datos 8–44 (37 filas, códigos 5.1–5.37)
+  - PERSONAS: encabezado 45, datos 46–53 (8 filas, 6.1–6.8)
+  - FISICO: encabezado 54, datos 55–68 (14 filas, 7.1–7.14)
+  - TECNOLOGICO: encabezado 69, datos 70–103 (34 filas, 8.1–8.34)
+
+  El generador escribe el texto de cada encabezado de categoría (mismos 4 textos que
+  `ENCABEZADO_CATEGORIA` en `ControlesPage.tsx`, ej. "5. CONTROLES
+  ORGANIZACIONALES") y ordena los controles de cada bloque por código **numérico**
+  (mayor.menor), no alfabético — `Control.Meta.ordering = ['codigo']` es alfabético
+  de string (ordenaría "5.10" antes que "5.2"), mismo motivo por el que
+  `ControlesPage.tsx` ya tiene su propio `compararPorCodigo`/`partesCodigo`; el
+  builder replica ese mismo criterio en vez de confiar en el ordering del modelo.
+- Mapeo de columnas verificado contra la plantilla real (fila 6 = encabezados):
+  B=No. (código), C:D=Nombre del control (`control.nombre`), E=Descripción
+  (`control.descripcion`, del catálogo, no de `AplicabilidadControl` — esa tabla no
+  tiene campo de descripción propio), F=Aplica el Control SI/NO (`'Sí'`/`'No'`,
+  texto plano), G=Estado (nombre legible del choice, ej. "Implementado"),
+  H=Justificación del Control, I=Referencia / Nombre Documento, J=Observaciones.
+  La plantilla trae validaciones de lista desplegable (dropdown) en extensión x14 que
+  openpyxl no soporta y descarta al guardar (warning "Data Validation extension is
+  not supported and will be removed") — no es un bug nuevo, ya era así en los otros
+  3 builders del proyecto; el archivo generado queda con los valores correctos en
+  texto plano, solo pierde el combo visual de Excel.
+- Probado contra los 93 `AplicabilidadControl` reales vía `curl` con JWT real
+  (`GET /api/v1/soa/soa-xlsx/`, HTTP 200): los 4 encabezados de categoría se
+  escribieron, las filas 8/46/55/70 (primera de cada bloque) y 44/53/68/103 (última
+  de cada bloque) tienen los valores correctos, se conservan los 104 merges
+  originales de la hoja y las 2 imágenes del logo institucional tras generar y
+  volver a abrir el archivo.
+
+### Unificación Usuario → Empleado en todos los campos de asignación de persona (2026-12-01, a pedido del usuario)
+- Pedido original: en Documentos, "Propietario" y "Aprobado por" debían permitir
+  elegir uno o más, y además elegir Empleados (el directorio de personas de la
+  organización — modelo `accounts.Empleado`, con o sin cuenta de acceso al sistema),
+  no solo `Usuario`. El usuario generalizó el pedido a "donde se asignen usuarios,
+  también deben permitir asignar empleados" en toda la app. Tras investigar, se
+  confirmó que esto ya era un patrón establecido (incidentes, auditorías, revisión
+  por la dirección ya habían migrado sus campos de persona de Usuario a Empleado) —
+  se decidió, con el usuario, aplicar ese mismo reemplazo (no un selector combinado
+  Usuario+Empleado, que no existe en el proyecto) a TODOS los campos pendientes en
+  una sola tanda.
+- **Campos migrados** (Usuario → Empleado, 10 campos en 5 apps):
+  - `riesgos.Riesgo.propietarios_riesgo` y `riesgos.TratamientoRiesgo.responsables`
+    (M2M, misma cardinalidad, mismo nombre de campo — solo cambia el destino).
+  - `auditorias.SeguimientoHallazgo.responsables` (M2M, ídem).
+  - `revisiones.RevisionOrganizacionales/Fisicos/Tecnologicos.revisor` (heredado de
+    `RevisionAnexoABase`) y `.responsable` (6 campos FK), más
+    `revisiones.RevisionPersonas.revisor/responsable_talento_humano/responsable_tecnologia`
+    (3 campos FK) — mismo nombre, FK sigue siendo FK (single).
+  - `documentos.Documento.propietario` → **`propietarios`** y `aprobado_por` →
+    **`aprobadores`**: estos 2 sí cambiaron de cardinalidad, de FK a M2M (único
+    pedido explícito de multi-selección), con validación `validate_propietarios`
+    en el serializer (al menos 1, igual criterio que `validate_activos` en
+    `RiesgoSerializer`).
+- **Excluidos deliberadamente** (campos que se autocompletan con `request.user`,
+  nunca los elige nadie manualmente — no son "asignación de persona"):
+  `documentos.VersionDocumento.creado_por` (fijado en
+  `HistorialVersionesModal.tsx` a `user?.id`) y
+  `activos.RevisionSemestralActivos.realizada_por` (fijado en
+  `RevisionSemestralActivosViewSet.perform_create` a `self.request.user`).
+- **Patrón de migración de datos** (Django): como el campo mantiene el mismo
+  nombre pero cambia de modelo destino, no alcanza un simple `AlterField` (dejaría
+  el id viejo — de `Usuario` — apuntando a la tabla equivocada). Se usó el mismo
+  criterio que
+  `incidentes/migrations/0002_responsable_empleado_en_vez_de_usuario.py`: agregar
+  un campo temporal apuntando a `Empleado`, un `RunPython` que resuelve
+  `usuario.empleado_id` por cada fila (toda la base ya tiene esa relación poblada
+  por `accounts/migrations/0008_seed_empleados_desde_usuarios.py`), quitar el
+  campo viejo y renombrar el temporal al nombre final. Para los 3 M2M
+  (`propietarios_riesgo`, `responsables` x2) hubo que además darle al campo
+  temporal su `db_table` **definitivo** desde el alta (ej.
+  `riesgoPropietariosEmpleado`, con sufijo `Empleado` para no chocar con el
+  nombre de tabla que todavía usaba el campo viejo apuntando a Usuario) — intentar
+  renombrar una tabla M2M después con `AlterField` no es seguro en todos los
+  backends, así que se evitó por completo esa ruta.
+- Se hizo un `BACKUP DATABASE` manual (`pre_usuario_a_empleado_2026-12-01.bak`,
+  dentro del volumen del contenedor `sgsi-sqlserver`) antes de aplicar, por
+  tratarse de una migración de datos irreversible sobre relaciones reales.
+- Verificado con datos reales tras migrar (vía `shell` y `curl` con JWT): los 68
+  documentos conservan su propietario original traducido a Empleado: Riesgo
+  R-001 con sus 5 propietarios, etc. — ningún dato se perdió. Se probó además un
+  `PATCH` multipart con varios `propietarios`/`aprobadores` (ids de Empleado) para
+  confirmar que DRF interpreta claves repetidas (`propietarios=1&propietarios=19`)
+  como lista, igual mecanismo que los filtros `?nivel=ALTO&nivel=CRITICO` de la
+  descarga de riesgos — y que omitir la clave del todo (no mandar un string vacío)
+  es lo que limpia la relación a vacío en un `PUT`.
+- Frontend: `construirFormData` (`documentos/api.ts`) ahora soporta valores array
+  (M2M) agregando una entrada por elemento con la misma clave; antes hacía
+  `String(valor)` sobre el array entero, lo que mandaba `"1,2"` como un solo valor
+  en vez de una lista. Todos los `<Select>` que antes usaban `fetchUsuarios` ahora
+  usan `fetchEmpleados` (con la opción `label: cargo ? "nombre (cargo)" :
+  "nombre"`, mismo patrón que `IncidenteFormModal.tsx`): `RiesgoFormModal.tsx`,
+  `TratamientoFormModal.tsx`, `SeguimientoFormModal.tsx` (auditorías),
+  `RevisionAnexoAFormModal.tsx`, `RevisionPersonasFormModal.tsx` y
+  `DocumentoFormModal.tsx` (estos 2 últimos ahora en `mode="multiple"`). Los
+  serializers de riesgos/auditorías/revisiones no necesitaron cambios (ya usaban
+  `source='<campo>.nombre_completo'`, campo que también existe en `Empleado`).
+
 ## 6. Bug corregido (para no reintroducirlo)
 
 En `frontend/src/shared/api/client.ts` había un interceptor de Axios que, ante
@@ -1824,3 +2063,177 @@ SQL Server, `DJANGO_SECRET_KEY`, credenciales SMTP (Gmail) para OTP por correo.
 
 **Usuario administrador actual:** `oficialseguridad@epsianaswayuu.com`
 (superusuario, con 2FA por aplicación ya activado).
+
+## 9. Auditoría de seguridad de dependencias (2026-10-26, a pedido del usuario)
+
+**Motivo**: el usuario preguntó por las vulnerabilidades críticas de PHP
+(CVE-2026-109618 / CVE-2026-109619, apodadas "PHP2Shell" — RCE no autenticado,
+CVSS 9.2, parchadas por el proyecto PHP el 21-oct-2026) y pidió revisar y
+actualizar **todas** las tecnologías del proyecto con el mismo criterio,
+citando el reporte de OpenAI sobre ciberdefensa colectiva (descubrimiento de
+vulnerabilidades por IA) como contexto de por qué esto importa ahora.
+
+- **PHP no aplica a este proyecto**: se confirmó que el stack es 100%
+  Django/Python + React/Vite — no hay ningún runtime ni código PHP. La única
+  mención de "php" en todo el repo es un comentario en
+  `backend/apps/core/validators.py` sobre bloquear `.php` como extensión de
+  archivo subido (un control de seguridad ya existente, no código propio).
+- **Backend (Python) — auditado con `pip-audit` contra `requirements.txt`**,
+  encontró 2 paquetes con vulnerabilidades reales:
+  - `Django==6.1` → `PYSEC-2026-3717` (ver advisory oficial del proyecto
+    Django, serie de CVEs de agosto 2026 sobre escritura de archivos del lado
+    del servidor y DoS). Actualizado a `6.1.2` (más nuevo que el fix mínimo
+    `6.1.1` que exigía `pip-audit`, ya disponible en PyPI).
+  - `djangorestframework==3.18.0` → `CVE-2026-73228` (bypass de
+    `DATA_UPLOAD_MAX_MEMORY_SIZE` al parsear `request.data`, permite agotar
+    memoria con uploads grandes sin pasar por el límite de Django),
+    `CVE-2026-73229` (fuga de datos vía `AdminRenderer` sin validar permisos)
+    y `WS-2026-0111`/GHSA-3547-9m27-7rxg (DoS por charset de descompresión
+    manipulable en `JSONParser`). Actualizado a `3.18.3`.
+  - De paso, bumps menores sin CVE pendiente pero desactualizados:
+    `django-filter` 26.1→26.2, `PyMySQL` 1.2.0→1.2.3, `pyodbc` 5.2.0→5.3.0.
+  - Librerías transitivas sensibles (no pineadas en `requirements.txt`,
+    resueltas automáticamente) también actualizadas a su última versión:
+    `cryptography` 50.0.1→50.0.2, `PyJWT` 2.13.0→2.15.1 (usada por
+    `djangorestframework_simplejwt` para los tokens de sesión — alta
+    relevancia de seguridad), `pillow` 12.3.0→13.0.0 (salto mayor, pero
+    verificado que **nada del código propio ni de `python-docx`/`openpyxl`
+    la usa directamente** — solo la requieren `reportlab`/`svglib`, dos
+    paquetes que a su vez **no los requiere ningún otro paquete instalado**
+    ni se importan en el código propio: parecen residuo de un intento
+    anterior, p.ej. de firma/generación de PDF, nunca limpiado del venv — no
+    se tocaron por no ser parte del pedido, pero es candidato a
+    `pip uninstall` si se confirma que no se usan).
+  - `mssql-django` quedó **sin tocar en `1.8.0`** a propósito: hay una
+    versión `2.0.0` disponible pero es un salto de versión mayor en el
+    driver de base de datos (el componente más crítico para no romper) y
+    `pip-audit` no reporta ningún CVE pendiente en `1.8.0` — se deja como
+    recomendación para evaluar con más tiempo/pruebas, no como fix urgente.
+  - Verificado con `manage.py check` (sin errores) y reinicio real del
+    backend (arrancó limpio, `HTTP 200` en `/admin/login/`) tras instalar
+    todo.
+- **Frontend (npm) — auditado con `npm audit`**, encontró 4 vulnerabilidades
+  altas:
+  - `axios` 1.19.0→1.20.0 (varias: prototype pollution, ReDoS, bypass de
+    `maxRedirects:0` → SSRF por redirección, bypass de proxy/DNS en el
+    adaptador HTTP/2 — relevante porque `axios` es el cliente HTTP real
+    contra el backend, `frontend/src/shared/api/client.ts`).
+  - `vite` 8.2.1→8.3.5 (vulnerabilidades en `launch-editor` del servidor de
+    desarrollo — Windows, inyección de argumentos — y en middleware de Vite
+    que podía servir archivos fuera de `server.fs.allow`; solo afectan al
+    servidor de desarrollo local, no al build de producción, pero igual se
+    corrigieron).
+  - `source-map-js` y `follow-redirects` (transitivas de `postcss`/`axios`)
+    se resolvieron solas al actualizar lo anterior.
+  - `npm audit fix` (sin `--force`, sin cambios de versión mayor) dejó
+    **0 vulnerabilidades**. Reinstalado, `tsc --noEmit` y `oxlint` limpios
+    (mismos warnings preexistentes de siempre, ninguno nuevo), Vite
+    reiniciado y respondiendo.
+- **Base de datos (SQL Server en Docker)**: el contenedor corriendo estaba en
+  **CU26 (KB5093420, build de julio 2026)**; ya existía **CU27**
+  (KB5126934, 13-oct-2026) que corrige 21 CVE (máximo CVSS 8.8). La imagen
+  en `docker-compose.yml` ya usa el tag `2022-latest` (correcto para
+  mantenerse al día), pero el contenedor local llevaba meses sin
+  recrearse. Se hizo `docker pull` + `docker compose up -d --force-recreate
+  sqlserver` — confirmado con `SELECT @@VERSION` que quedó en
+  **RTM-CU27-GDR (KB5126934), build 16.0.4305.5**. Los datos no se perdieron
+  (viven en el volumen nombrado `sqlserver_data`, no en el contenedor) —
+  verificado contando filas de la tabla `documento` antes/después (67, sin
+  cambios). Backend reiniciado contra la base ya actualizada, `HTTP 200`.
+- **Dependencias NO afectadas** (confirmado, sin acción): `django-cors-headers`,
+  `django-environ`, `djangorestframework_simplejwt`, `drf-nested-routers`,
+  `drf-spectacular`, `pyotp`, `waitress`, `whitenoise`, `python-docx`,
+  `openpyxl`, `antd`, `react`/`react-dom`, `react-router-dom`,
+  `@tanstack/react-query`, `echarts`, `xlsx`/SheetJS, `mammoth`, `pptxviewjs`
+  — ninguna reportó CVE pendiente en la auditoría.
+- **Limpieza de paquetes huérfanos (mismo día, a pedido del usuario)**: se
+  confirmó que `pyHanko`, `svglib` y `reportlab` no los usa ni importa
+  ningún código propio ni ningún otro paquete instalado (`pip show` con
+  `Required-by` vacío) — residuo de algún intento anterior de firma/
+  generación de PDF nunca limpiado del venv. Se desinstalaron los tres, y
+  luego, **en cascada**, todas sus propias dependencias que también
+  quedaron sin ningún paquete que las requiriera:
+  `pyhanko-certvalidator`, `oscrypto`, `asn1crypto`, `aiohttp`, `tzlocal`,
+  `cssselect2`, `tinycss2`, y a su vez (dependencias de `aiohttp`) `yarl`,
+  `aiosignal`, `aiohappyeyeballs`, `multidict`, `frozenlist`, `propcache`.
+  Se verificó en cada paso con `pip show <paquete> | grep Required-by` antes
+  de desinstalar, para no tocar nada que SÍ siguiera en uso (p.ej. `lxml`
+  se dejó porque lo requiere `python-docx`, y `charset-normalizer` porque lo
+  requiere `requests`). **`pillow` quedó igual de huérfano** que los
+  anteriores (ya no lo requiere nada tras esta limpieza) pero se dejó sin
+  tocar a propósito — no fue parte del pedido explícito y es una librería
+  de uso general de bajo riesgo (ya en su última versión, sin CVE
+  pendiente). Verificado con `pip check` ("No broken requirements found"),
+  `manage.py check` y reinicio real del backend — todo sin errores.
+  `mssql-django` 2.0.0 (salto de versión mayor) sigue como recomendación
+  sin aplicar, pendiente de evaluación con más tiempo/pruebas.
+
+## 10. Objetivos: seguimiento por periodo en vez de un único plazo/soporte (2026-12-11, a pedido del usuario)
+
+**Motivo**: el usuario notó que, en "Actividades del objetivo", una actividad con
+periodicidad Semestral/Trimestral/Mensual solo tenía **un** campo `plazo` y un estado
+calculado como "Completada" apenas se subiera *cualquier* soporte — sin forma de
+diferenciar el seguimiento del primer semestre del segundo (o de cada mes/trimestre).
+Subir un soporte una vez marcaba la actividad como completada para siempre, sin
+exigir evidencia de las demás ocurrencias del año.
+
+- **Decisión de diseño**: replicar el patrón ya usado por
+  `indicadores.Indicador` / `indicadores.SeguimientoIndicador` (ver sección 5), en
+  vez de inventar uno nuevo. `ActividadObjetivo` pasa a ser la "plantilla" (qué hay
+  que hacer y cada cuánto, vía `periodo`); el seguimiento real — con su propio
+  `plazo`, `notas` y soportes — se registra aparte, una vez por cada ocurrencia, en
+  el nuevo modelo `objetivos.SeguimientoActividadObjetivo`. El campo `periodo` del
+  seguimiento sigue el mismo formato que `Indicador` (`'2026-S1'`, `'2026-T3'`,
+  `'2026-04'`, `'2026'`), calculado/parseado con las mismas funciones que
+  `frontend/src/features/indicadores/periodos.ts`, copiadas a
+  `frontend/src/features/objetivos/periodos.ts` (ahí `periodo === ''` se trata
+  igual que `'ANUAL'`: una sola ocurrencia al año, sin sub-periodo).
+- **`ActividadObjetivo.plazo` se eliminó** (ya no tiene sentido una única fecha
+  para una actividad recurrente). `ActividadObjetivo.estado_ejecucion` ahora es
+  una propiedad agregada sobre todos sus `seguimientos`: `Vencida` si alguna
+  ocurrencia quedó sin soporte después de su plazo; si no, `Pendiente` si queda
+  alguna ocurrencia sin completar; `Completada` solo si **todas** las ocurrencias
+  registradas ya tienen soporte; `Pendiente` si todavía no se ha registrado ningún
+  seguimiento.
+- **`ArchivoAdjuntoActividad`** ahora cuelga de `SeguimientoActividadObjetivo`
+  (campo `seguimiento`, antes `actividad` apuntaba directo a `ActividadObjetivo`).
+- **Migración de datos** (`backend/apps/objetivos/migrations/
+  0008_seguimiento_actividad_objetivo.py`, escrita a mano con el mismo patrón que
+  las migraciones Usuario→Empleado de la sección anterior — Django por su cuenta
+  generaba un `RemoveField`/`AddField` directo que habría perdido el `plazo` y
+  desvinculado los soportes existentes): por cada `ActividadObjetivo` existente se
+  crea un primer `SeguimientoActividadObjetivo`, calculando su `periodo` a partir
+  del año/mes del `plazo` que tenía (o de su fecha de creación si no tenía plazo),
+  y se reasignan sus soportes a ese seguimiento. Verificado antes/después con un
+  backup real (`BACKUP DATABASE` en el contenedor Docker) y una consulta de
+  conteo: 24 actividades → 24 seguimientos creados (1 por actividad, como primera
+  ocurrencia), 17 archivos reasignados correctamente, cero pérdida de datos.
+- **Backend**: nuevo `SeguimientoActividadObjetivoViewSet` en
+  `apps/objetivos/views.py`, registrado en `apps/objetivos/urls.py` como
+  `/seguimientos-actividad-objetivo/` (filtra por `actividad`).
+  `ActividadObjetivoSerializer` agrega `seguimientos_count`; ya no expone
+  `plazo` ni `archivos_adjuntos` (eso vive en `SeguimientoActividadObjetivoSerializer`).
+  Probado con `curl` + JWT: crear un segundo seguimiento (`2026-S2`) para una
+  actividad Semestral que ya tenía su `2026-S1` completado hace que
+  `estado_ejecucion` pase de `Completada` a `Pendiente` (correcto: falta evidencia
+  del segundo semestre) y `seguimientos_count` pase de 1 a 2; al eliminar ese
+  seguimiento de prueba, vuelve a `Completada`.
+- **Frontend**: `ActividadFormModal.tsx` quedó solo con los campos de la
+  plantilla (actividad, responsables, recursos, periodo) — ya no pide plazo ni
+  soportes. Nuevos componentes `SeguimientoActividadFormModal.tsx` (formulario de
+  una ocurrencia: año + sub-periodo según la periodicidad, plazo, notas, soportes
+  — igual que `indicadores/components/SeguimientoFormModal.tsx` pero con subida
+  múltiple de archivos como ya tenía Objetivos) y
+  `GestionarSeguimientosActividadModal.tsx` (tabla de ocurrencias de una
+  actividad, con botón "Agregar seguimiento" — igual que
+  `indicadores/components/GestionarSeguimientoModal.tsx`).
+  `GestionarActividadesModal.tsx` quitó las columnas "Plazo" y "Soportes" y
+  agregó la columna "Seguimiento" con un botón "Gestionar (n)" que abre el modal
+  de ocurrencias. `npx tsc --noEmit` limpio.
+- **Pendiente para el usuario** (no es código, es administración): los roles/
+  grupos de Django que no sean superusuario necesitan que se les asignen a mano,
+  desde `/admin/auth/group/`, los permisos nuevos de
+  `objetivos.seguimientoactividadobjetivo` (add/change/delete/view) — el patrón ya
+  establecido en este proyecto es que los permisos de un modelo nuevo no se
+  asignan solos a los grupos existentes, hay que agregarlos ahí igual que se hizo
+  cuando se creó `SeguimientoIndicador`.

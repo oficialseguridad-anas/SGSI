@@ -5,6 +5,8 @@ import type {
   ArchivoAdjuntoActividad,
   Objetivo,
   ObjetivoInput,
+  SeguimientoActividadObjetivo,
+  SeguimientoActividadObjetivoInput,
 } from './types';
 
 export async function fetchObjetivos() {
@@ -47,9 +49,37 @@ export async function eliminarActividad(id: number) {
   await apiClient.delete(`/actividades-objetivo/${id}/`);
 }
 
-export async function subirArchivoActividad(actividadId: number, archivo: File) {
+export async function fetchSeguimientosActividad(actividadId: number) {
+  const { data } = await apiClient.get<{ results: SeguimientoActividadObjetivo[]; count: number }>(
+    '/seguimientos-actividad-objetivo/',
+    { params: { actividad: actividadId } },
+  );
+  return data;
+}
+
+export async function crearSeguimientoActividad(payload: SeguimientoActividadObjetivoInput) {
+  const { data } = await apiClient.post<SeguimientoActividadObjetivo>(
+    '/seguimientos-actividad-objetivo/',
+    payload,
+  );
+  return data;
+}
+
+export async function actualizarSeguimientoActividad(id: number, payload: SeguimientoActividadObjetivoInput) {
+  const { data } = await apiClient.put<SeguimientoActividadObjetivo>(
+    `/seguimientos-actividad-objetivo/${id}/`,
+    payload,
+  );
+  return data;
+}
+
+export async function eliminarSeguimientoActividad(id: number) {
+  await apiClient.delete(`/seguimientos-actividad-objetivo/${id}/`);
+}
+
+export async function subirArchivoActividad(seguimientoId: number, archivo: File) {
   const formData = new FormData();
-  formData.append('actividad', String(actividadId));
+  formData.append('seguimiento', String(seguimientoId));
   formData.append('archivo', archivo);
   const { data } = await apiClient.post<ArchivoAdjuntoActividad>('/archivos-adjuntos-actividad/', formData);
   return data;

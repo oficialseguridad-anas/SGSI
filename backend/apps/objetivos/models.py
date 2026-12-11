@@ -47,7 +47,12 @@ class Objetivo(TimeStampedModel):
 
 
 class ActividadObjetivo(TimeStampedModel):
-    """Seguimiento a las actividades planeadas para el cumplimiento de un objetivo del SGSI."""
+    """Actividad planeada para el cumplimiento de un objetivo del SGSI. Es la "plantilla":
+    qué hay que hacer y cada cuánto (periodo). El seguimiento real — con su propia fecha
+    límite y soportes — se registra aparte, una vez por cada ocurrencia del periodo, en
+    SeguimientoActividadObjetivo (mismo patrón que Indicador/SeguimientoIndicador: aquí
+    también una actividad Semestral/Trimestral/Mensual ocurre varias veces al año y cada
+    una necesita su propia evidencia, no una sola compartida)."""
 
     class EstadoEjecucion(models.TextChoices):
         PENDIENTE = 'PENDIENTE', 'Pendiente'
@@ -68,42 +73,81 @@ class ActividadObjetivo(TimeStampedModel):
     responsables = models.TextField(blank=True, verbose_name='Responsables')
     recursos = models.TextField(blank=True, verbose_name='Recursos')
     periodo = models.CharField(max_length=15, choices=Periodo.choices, blank=True, verbose_name='Periodo')
-    plazo = models.DateField(null=True, blank=True, verbose_name='Plazo')
 
     class Meta:
         verbose_name = 'actividad de objetivo'
         verbose_name_plural = 'actividades de objetivos'
         db_table = 'actividadObjetivo'
-        ordering = ['objetivo', 'plazo']
+        ordering = ['objetivo', 'id']
 
     def __str__(self):
         return self.actividad[:80]
 
     @property
     def estado_ejecucion(self):
+        """Estado agregado de todas las ocurrencias (seguimientos) de esta actividad:
+        Vencida si alguna ocurrencia quedó sin soporte después de su plazo (lo más urgente
+        de mostrar); si no, Pendiente si queda alguna ocurrencia todavía sin completar;
+        Completada solo si todas las ocurrencias registradas ya tienen soporte. Sin ningún
+        seguimiento registrado, queda Pendiente."""
+        estados = [s.estado for s in self.seguimientos.all()]
+        if not estados:
+            return self.EstadoEjecucion.PENDIENTE
+        if self.EstadoEjecucion.VENCIDA in estados:
+            return self.EstadoEjecucion.VENCIDA
+        if self.EstadoEjecucion.PENDIENTE in estados:
+            return self.EstadoEjecucion.PENDIENTE
+        return self.EstadoEjecucion.COMPLETADA
+
+
+class SeguimientoActividadObjetivo(TimeStampedModel):
+    """Registro de una ocurrencia concreta de una actividad (ej. el semestre 1 de 2026 de
+    una actividad Semestral), con su propia fecha límite, notas y soportes — igual que
+    SeguimientoIndicador para Indicador."""
+
+    actividad = models.ForeignKey(
+        ActividadObjetivo, on_delete=models.CASCADE, related_name='seguimientos', db_column='actividadId',
+        verbose_name='Actividad',
+    )
+    periodo = models.CharField(max_length=50, verbose_name='Periodo')
+    plazo = models.DateField(null=True, blank=True, verbose_name='Plazo')
+    notas = models.TextField(blank=True, verbose_name='Notas')
+
+    class Meta:
+        verbose_name = 'seguimiento de actividad de objetivo'
+        verbose_name_plural = 'seguimientos de actividad de objetivo'
+        db_table = 'seguimientoActividadObjetivo'
+        ordering = ['actividad', 'plazo']
+
+    def __str__(self):
+        return f'{self.actividad_id} - {self.periodo}'
+
+    @property
+    def estado(self):
         """Se calcula solo: Completada si ya tiene algún soporte adjunto; si no, Vencida
         cuando el plazo ya pasó, o Pendiente en cualquier otro caso."""
         if self.archivos_adjuntos.exists():
-            return self.EstadoEjecucion.COMPLETADA
+            return ActividadObjetivo.EstadoEjecucion.COMPLETADA
         if self.plazo and self.plazo < timezone.localdate():
-            return self.EstadoEjecucion.VENCIDA
-        return self.EstadoEjecucion.PENDIENTE
+            return ActividadObjetivo.EstadoEjecucion.VENCIDA
+        return ActividadObjetivo.EstadoEjecucion.PENDIENTE
 
 
 def ruta_soporte_actividad(instance, nombre_archivo):
     """objetivos/actividades/<año actual>/objetivo-<id del objetivo>/<archivo> — se usa el
-    año de la subida (no el del plazo de la actividad), y el id del objetivo porque no
+    año de la subida (no el del plazo del seguimiento), y el id del objetivo porque no
     existe un código de negocio para objetivos, a diferencia de riesgos/indicadores."""
     anio = timezone.localdate().year
-    objetivo_id = instance.actividad.objetivo_id
+    objetivo_id = instance.seguimiento.actividad.objetivo_id
     return f'objetivos/actividades/{anio}/objetivo-{objetivo_id}/{nombre_archivo}'
 
 
 class ArchivoAdjuntoActividad(models.Model):
-    """Uno de los posibles varios archivos adjuntos como soporte de una actividad."""
+    """Uno de los posibles varios archivos adjuntos como soporte de un seguimiento de actividad."""
 
-    actividad = models.ForeignKey(
-        ActividadObjetivo, on_delete=models.CASCADE, related_name='archivos_adjuntos', db_column='actividadId'
+    seguimiento = models.ForeignKey(
+        SeguimientoActividadObjetivo, on_delete=models.CASCADE, related_name='archivos_adjuntos',
+        db_column='seguimientoId',
     )
     archivo = models.FileField(
         upload_to=ruta_soporte_actividad, verbose_name='Archivo', max_length=255,

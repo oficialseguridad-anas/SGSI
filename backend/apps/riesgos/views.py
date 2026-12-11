@@ -1,8 +1,11 @@
+from django.http import HttpResponse
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import DjangoModelPermissions, IsAuthenticated
 
 from apps.core.views import DescargaArchivoMixin
 
+from .excel_builder_matriz import generar_matriz_riesgos_xlsx
 from .models import ArchivoAdjuntoTratamiento, Amenaza, Riesgo, TratamientoRiesgo
 from .serializers import (
     AmenazaSerializer,
@@ -29,6 +32,18 @@ class RiesgoViewSet(viewsets.ModelViewSet):
     filterset_fields = ['esta_activo', 'activos', 'amenaza', 'propietarios_riesgo']
     search_fields = ['codigo', 'descripcion', 'activos__nombre']
     ordering_fields = ['riesgo_inherente', 'fecha_identificacion', 'codigo']
+
+    @action(detail=False, methods=['get'], url_path='matriz-xlsx')
+    def matriz_xlsx(self, request):
+        niveles = request.query_params.getlist('nivel')
+        estados = request.query_params.getlist('estado')
+        buffer = generar_matriz_riesgos_xlsx(niveles=niveles, estados=estados)
+        respuesta = HttpResponse(
+            buffer.read(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        respuesta['Content-Disposition'] = 'attachment; filename="FO-440-14_Matriz_de_riesgos_por_activo.xlsx"'
+        return respuesta
 
 
 class TratamientoRiesgoViewSet(viewsets.ModelViewSet):

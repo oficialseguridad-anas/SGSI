@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, DatePicker, Form, Input, Modal, Select, Typography, Upload, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
-import { fetchUsuarios } from '../../accounts/api';
+import { fetchEmpleados } from '../../accounts/api';
 import { actualizarDocumento, crearDocumento } from '../api';
 import { HistorialVersionesModal } from './HistorialVersionesModal';
 import type { Documento, DocumentoInput } from '../types';
@@ -63,7 +63,13 @@ export function DocumentoFormModal({ open, documento, onClose }: Props) {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const queryClient = useQueryClient();
-  const { data: usuarios } = useQuery({ queryKey: ['usuarios'], queryFn: fetchUsuarios, enabled: open });
+  // Empleado (no Usuario): el propietario/aprobador de un documento no necesariamente
+  // tiene cuenta de acceso al sistema.
+  const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
+  const opcionesEmpleados = empleados?.results.map((e) => ({
+    value: e.id,
+    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
+  }));
 
   useEffect(() => {
     if (!open) return;
@@ -78,13 +84,20 @@ export function DocumentoFormModal({ open, documento, onClose }: Props) {
         sub_proceso: documento.sub_proceso,
         version_actual: documento.version_actual,
         estado: documento.estado,
-        propietario: documento.propietario,
-        aprobado_por: documento.aprobado_por,
+        propietarios: documento.propietarios,
+        aprobadores: documento.aprobadores,
         fecha_aprobacion: documento.fecha_aprobacion ? dayjs(documento.fecha_aprobacion) : null,
         fecha_proxima_revision: documento.fecha_proxima_revision ? dayjs(documento.fecha_proxima_revision) : null,
       });
     } else {
-      form.setFieldsValue({ version_actual: '1.0', estado: 'BORRADOR', proceso: '', sub_proceso: '' });
+      form.setFieldsValue({
+        version_actual: '1.0',
+        estado: 'BORRADOR',
+        proceso: '',
+        sub_proceso: '',
+        propietarios: [],
+        aprobadores: [],
+      });
     }
   }, [open, documento, form]);
 
@@ -164,20 +177,15 @@ export function DocumentoFormModal({ open, documento, onClose }: Props) {
             <Input placeholder="TYC" />
           </Form.Item>
         </div>
-        <Form.Item name="propietario" label="Propietario" rules={[{ required: true, message: 'Selecciona un propietario' }]}>
-          <Select
-            showSearch
-            optionFilterProp="label"
-            options={usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }))}
-          />
+        <Form.Item
+          name="propietarios"
+          label="Propietario(s)"
+          rules={[{ required: true, message: 'Selecciona al menos un propietario' }]}
+        >
+          <Select mode="multiple" showSearch optionFilterProp="label" options={opcionesEmpleados} />
         </Form.Item>
-        <Form.Item name="aprobado_por" label="Aprobado por">
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            options={usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }))}
-          />
+        <Form.Item name="aprobadores" label="Aprobado por">
+          <Select mode="multiple" showSearch optionFilterProp="label" options={opcionesEmpleados} />
         </Form.Item>
 
         {documento && (

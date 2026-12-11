@@ -3,9 +3,26 @@ export type PeriodoActividad = 'MENSUAL' | 'TRIMESTRAL' | 'SEMESTRAL' | 'ANUAL' 
 
 export interface ArchivoAdjuntoActividad {
   id: number;
-  actividad: number;
+  seguimiento: number;
   archivo: string;
   subido_en: string;
+}
+
+export interface SeguimientoActividadObjetivo {
+  id: number;
+  actividad: number;
+  periodo: string;
+  plazo: string | null;
+  notas: string;
+  estado: EstadoEjecucionActividad;
+  archivos_adjuntos: ArchivoAdjuntoActividad[];
+}
+
+export interface SeguimientoActividadObjetivoInput {
+  actividad: number;
+  periodo: string;
+  plazo: string | null;
+  notas: string;
 }
 
 export interface ActividadObjetivo {
@@ -15,9 +32,8 @@ export interface ActividadObjetivo {
   responsables: string;
   recursos: string;
   periodo: PeriodoActividad;
-  plazo: string | null;
   estado_ejecucion: EstadoEjecucionActividad;
-  archivos_adjuntos: ArchivoAdjuntoActividad[];
+  seguimientos_count: number;
 }
 
 export interface ActividadObjetivoInput {
@@ -26,7 +42,6 @@ export interface ActividadObjetivoInput {
   responsables: string;
   recursos: string;
   periodo: PeriodoActividad;
-  plazo: string | null;
 }
 
 export interface Objetivo {

@@ -21,21 +21,25 @@ class DocumentoSerializer(serializers.ModelSerializer):
     # inglés/poco claro) — la unicidad real la valida `validate_codigo` de abajo, con un
     # mensaje en español que dice justo qué pasó.
     codigo = serializers.CharField(max_length=20)
-    propietario_nombre = serializers.CharField(source='propietario.nombre_completo', read_only=True)
-    aprobado_por_nombre = serializers.CharField(
-        source='aprobado_por.nombre_completo', read_only=True, default=None
-    )
+    propietarios_nombres = serializers.SerializerMethodField()
+    aprobadores_nombres = serializers.SerializerMethodField()
     versiones = VersionDocumentoSerializer(many=True, read_only=True)
 
     class Meta:
         model = Documento
         fields = [
             'id', 'codigo', 'titulo', 'tipo', 'proceso', 'sub_proceso', 'version_actual', 'estado',
-            'propietario', 'propietario_nombre', 'aprobado_por', 'aprobado_por_nombre',
+            'propietarios', 'propietarios_nombres', 'aprobadores', 'aprobadores_nombres',
             'archivo', 'fecha_aprobacion', 'fecha_proxima_revision', 'versiones',
             'creado_en', 'actualizado_en',
         ]
         read_only_fields = ['id', 'creado_en', 'actualizado_en']
+
+    def get_propietarios_nombres(self, obj):
+        return [e.nombre_completo for e in obj.propietarios.all()]
+
+    def get_aprobadores_nombres(self, obj):
+        return [e.nombre_completo for e in obj.aprobadores.all()]
 
     def validate_codigo(self, value):
         valor = value.strip()
@@ -45,6 +49,11 @@ class DocumentoSerializer(serializers.ModelSerializer):
         if existente.exists():
             raise serializers.ValidationError('Ya existe un documento con este código — no se puede repetir.')
         return valor
+
+    def validate_propietarios(self, value):
+        if not value:
+            raise serializers.ValidationError('Selecciona al menos un propietario.')
+        return value
 
     def validate_titulo(self, value):
         valor = value.strip()

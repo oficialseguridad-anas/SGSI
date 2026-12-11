@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, DatePicker, Form, Input, Modal, Popconfirm, Select, Tag, Typography, Upload, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
-import { fetchUsuarios } from '../../accounts/api';
+import { fetchEmpleados } from '../../accounts/api';
 import { descargarArchivo, nombreDeArchivo } from '../../../shared/api/descargarArchivo';
 import {
   actualizarTratamiento,
@@ -56,7 +56,11 @@ export function TratamientoFormModal({ open, riesgo, tratamiento, onClose }: Pro
   const [archivosExistentes, setArchivosExistentes] = useState<ArchivoAdjuntoTratamiento[]>([]);
   const queryClient = useQueryClient();
 
-  const { data: usuarios } = useQuery({ queryKey: ['usuarios'], queryFn: fetchUsuarios, enabled: open });
+  const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
+  const opcionesEmpleados = empleados?.results.map((e) => ({
+    value: e.id,
+    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
+  }));
 
   const probabilidadResidual = Form.useWatch('probabilidad_residual', form);
   const impactoResidual = Form.useWatch('impacto_residual', form);
@@ -162,12 +166,7 @@ export function TratamientoFormModal({ open, riesgo, tratamiento, onClose }: Pro
           label="Responsables"
           rules={[{ required: true, message: 'Selecciona al menos un responsable' }]}
         >
-          <Select
-            mode="multiple"
-            showSearch
-            optionFilterProp="label"
-            options={usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }))}
-          />
+          <Select mode="multiple" showSearch optionFilterProp="label" options={opcionesEmpleados} />
         </Form.Item>
         <div style={{ display: 'flex', gap: 12 }}>
           <Form.Item name="fecha_limite" label="Fecha límite (plazo)" style={{ flex: 1 }}>

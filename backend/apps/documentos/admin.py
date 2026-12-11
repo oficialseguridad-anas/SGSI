@@ -11,10 +11,10 @@ class VersionDocumentoInline(admin.TabularInline):
 
 @admin.register(Documento)
 class DocumentoAdmin(admin.ModelAdmin):
-    list_display = ['codigo', 'titulo', 'tipo', 'estado', 'version_actual', 'propietario']
+    list_display = ['codigo', 'titulo', 'tipo', 'estado', 'version_actual']
     list_filter = ['tipo', 'estado']
     search_fields = ['codigo', 'titulo']
-    autocomplete_fields = ['propietario', 'aprobado_por']
+    autocomplete_fields = ['propietarios', 'aprobadores']
     inlines = [VersionDocumentoInline]
 
 

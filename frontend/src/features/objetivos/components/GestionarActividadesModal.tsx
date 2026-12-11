@@ -1,4 +1,4 @@
-import { PaperClipOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Modal, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
@@ -6,7 +6,7 @@ import { useAuth } from '../../../app/AuthContext';
 import { eliminarActividad, fetchActividades } from '../api';
 import type { ActividadObjetivo, Objetivo } from '../types';
 import { ActividadFormModal } from './ActividadFormModal';
-import { PrevisualizarSoportesModal } from './PrevisualizarSoportesModal';
+import { GestionarSeguimientosActividadModal } from './GestionarSeguimientosActividadModal';
 
 const COLOR_ESTADO: Record<ActividadObjetivo['estado_ejecucion'], string> = {
   PENDIENTE: 'default',
@@ -39,8 +39,8 @@ export function GestionarActividadesModal({ open, objetivo, onClose }: Props) {
   const queryClient = useQueryClient();
   const [formAbierto, setFormAbierto] = useState(false);
   const [actividadEditando, setActividadEditando] = useState<ActividadObjetivo | null>(null);
-  const [previsualizarAbierto, setPrevisualizarAbierto] = useState(false);
-  const [actividadParaPrevisualizar, setActividadParaPrevisualizar] = useState<ActividadObjetivo | null>(null);
+  const [seguimientosAbierto, setSeguimientosAbierto] = useState(false);
+  const [actividadParaSeguimiento, setActividadParaSeguimiento] = useState<ActividadObjetivo | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['actividades', objetivo?.id],
@@ -68,9 +68,9 @@ export function GestionarActividadesModal({ open, objetivo, onClose }: Props) {
     setFormAbierto(true);
   }
 
-  function abrirPrevisualizacion(actividad: ActividadObjetivo) {
-    setActividadParaPrevisualizar(actividad);
-    setPrevisualizarAbierto(true);
+  function abrirSeguimientos(actividad: ActividadObjetivo) {
+    setActividadParaSeguimiento(actividad);
+    setSeguimientosAbierto(true);
   }
 
   function textoCompacto(texto: string, ancho = 220) {
@@ -87,8 +87,8 @@ export function GestionarActividadesModal({ open, objetivo, onClose }: Props) {
       title: 'Actividad',
       dataIndex: 'actividad',
       key: 'actividad',
-      width: 260,
-      render: (texto: string) => textoCompacto(texto, 260),
+      width: 280,
+      render: (texto: string) => textoCompacto(texto, 280),
     },
     {
       title: 'Responsables',
@@ -111,7 +111,6 @@ export function GestionarActividadesModal({ open, objetivo, onClose }: Props) {
       width: 100,
       render: (periodo: ActividadObjetivo['periodo']) => NOMBRE_PERIODO[periodo],
     },
-    { title: 'Plazo', dataIndex: 'plazo', key: 'plazo', width: 110, render: (t: string | null) => t ?? '—' },
     {
       title: 'Estado de ejecución',
       dataIndex: 'estado_ejecucion',
@@ -122,22 +121,14 @@ export function GestionarActividadesModal({ open, objetivo, onClose }: Props) {
       ),
     },
     {
-      title: 'Soportes',
-      key: 'soportes',
-      width: 90,
-      render: (_: unknown, actividad: ActividadObjetivo) =>
-        actividad.archivos_adjuntos.length > 0 ? (
-          <Button
-            size="small"
-            type="text"
-            icon={<PaperClipOutlined />}
-            onClick={() => abrirPrevisualizacion(actividad)}
-          >
-            {actividad.archivos_adjuntos.length}
-          </Button>
-        ) : (
-          '—'
-        ),
+      title: 'Seguimiento',
+      key: 'seguimiento',
+      width: 150,
+      render: (_: unknown, actividad: ActividadObjetivo) => (
+        <Button size="small" onClick={() => abrirSeguimientos(actividad)}>
+          Gestionar ({actividad.seguimientos_count})
+        </Button>
+      ),
     },
     {
       title: 'Acciones',
@@ -196,15 +187,10 @@ export function GestionarActividadesModal({ open, objetivo, onClose }: Props) {
         actividad={actividadEditando}
         onClose={() => setFormAbierto(false)}
       />
-      <PrevisualizarSoportesModal
-        open={previsualizarAbierto}
-        titulo={
-          actividadParaPrevisualizar
-            ? `Soportes — ${actividadParaPrevisualizar.actividad}`
-            : 'Soportes'
-        }
-        archivos={actividadParaPrevisualizar?.archivos_adjuntos ?? []}
-        onClose={() => setPrevisualizarAbierto(false)}
+      <GestionarSeguimientosActividadModal
+        open={seguimientosAbierto}
+        actividad={actividadParaSeguimiento}
+        onClose={() => setSeguimientosAbierto(false)}
       />
     </>
   );

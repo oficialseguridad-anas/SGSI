@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -23,15 +22,19 @@ class Incidente(TimeStampedModel):
     descripcion = models.TextField(verbose_name='Descripción')
     tipo = models.CharField(max_length=15, choices=Tipo.choices, verbose_name='Tipo')
     fuente = models.CharField(max_length=200, blank=True, verbose_name='Fuente')
+    # Empleado (directorio de personas de la organización) y no Usuario (cuenta de
+    # acceso): la mayoría de responsables de un incidente no tienen por qué tener una
+    # cuenta con login en el sistema — mismo criterio que otros módulos que nombran
+    # personas sin exigirles cuenta (ver apps.accounts.models.Empleado).
     responsable = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='incidentes_responsable',
         verbose_name='Responsable',
         db_column='responsableId',
     )
     registrado_por = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='incidentes_registrados',
         verbose_name='Registro por',

@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import models
 
 from apps.core.models import TimeStampedModel
@@ -12,7 +11,7 @@ class RevisionAnexoABase(TimeStampedModel):
 
     fecha_revision = models.DateField(verbose_name='Fecha de revisión', db_column='fechaRevision')
     revisor = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='%(class)s_como_revisor',
         verbose_name='Revisor / Oficial de Seguridad',
@@ -37,8 +36,9 @@ class RevisionAnexoABase(TimeStampedModel):
     @property
     def porcentaje_general(self):
         """Promedio del puntaje de todas las respuestas de la revisión (todas las
-        preguntas pesan igual): 100% solo si todas quedaron en 'Cumple'."""
-        respuestas = list(self.respuestas_checklist.all())
+        preguntas pesan igual): 100% solo si todas quedaron en 'Cumple'. Las respuestas
+        en 'No aplica' se excluyen del cálculo (ni suman ni restan)."""
+        respuestas = [r for r in self.respuestas_checklist.all() if r.resultado != 'NA']
         if not respuestas:
             return None
         return round(sum(r.puntaje for r in respuestas) / len(respuestas), 1)
@@ -46,10 +46,11 @@ class RevisionAnexoABase(TimeStampedModel):
     @property
     def porcentajes_por_control(self):
         """Mismo cálculo que porcentaje_general, pero desglosado por cada control
-        (A.X.1, A.X.2, ...) en vez de sobre el total de la revisión."""
+        (A.X.1, A.X.2, ...) en vez de sobre el total de la revisión. Un control donde
+        todas sus preguntas quedaron en 'No aplica' no aparece en el resultado."""
         grupos = {}
         orden = []
-        respuestas = self.respuestas_checklist.select_related('pregunta').order_by(
+        respuestas = self.respuestas_checklist.select_related('pregunta').exclude(resultado='NA').order_by(
             'pregunta__control_orden', 'pregunta__numero'
         )
         for r in respuestas:
@@ -103,7 +104,10 @@ class RespuestaChecklistAnexoABase(TimeStampedModel):
         CUMPLE_PARCIAL = 'CP', 'CP - Cumple parcialmente'
         NO_CUMPLE = 'NC', 'NC - No cumple'
         NO_EVIDENCIADO = 'NE', 'NE - No evidenciado'
+        NO_APLICA = 'NA', 'NA - No aplica'
 
+    # 'No aplica' no tiene puntaje: se excluye del cálculo del % de cumplimiento (ver
+    # porcentaje_general/porcentajes_por_control más arriba) en vez de contar como 0.
     PUNTAJE_POR_RESULTADO = {
         Resultado.CUMPLE: 100,
         Resultado.CUMPLE_PARCIAL: 50,
@@ -112,7 +116,7 @@ class RespuestaChecklistAnexoABase(TimeStampedModel):
     }
 
     resultado = models.CharField(
-        max_length=2, choices=Resultado.choices, blank=True, verbose_name='Resultado (C / CP / NC / NE)'
+        max_length=2, choices=Resultado.choices, blank=True, verbose_name='Resultado (C / CP / NC / NE / NA)'
     )
     evidencia = models.TextField(blank=True, verbose_name='Evidencia / observación')
 
@@ -131,21 +135,21 @@ class RevisionPersonas(TimeStampedModel):
 
     fecha_revision = models.DateField(verbose_name='Fecha de revisión', db_column='fechaRevision')
     revisor = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='revisiones_personas_como_revisor',
         verbose_name='Revisor / Oficial de Seguridad',
         db_column='revisorId',
     )
     responsable_talento_humano = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='revisiones_personas_como_talento_humano',
         verbose_name='Responsable de Talento Humano',
         db_column='responsableTalentoHumanoId',
     )
     responsable_tecnologia = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='revisiones_personas_como_tecnologia',
         verbose_name='Responsable de Tecnología',
@@ -173,8 +177,9 @@ class RevisionPersonas(TimeStampedModel):
     @property
     def porcentaje_general(self):
         """Promedio del puntaje de todas las respuestas de la revisión (todas las
-        preguntas pesan igual): 100% solo si todas quedaron en 'Cumple'."""
-        respuestas = list(self.respuestas_checklist.all())
+        preguntas pesan igual): 100% solo si todas quedaron en 'Cumple'. Las respuestas
+        en 'No aplica' se excluyen del cálculo (ni suman ni restan)."""
+        respuestas = [r for r in self.respuestas_checklist.all() if r.resultado != 'NA']
         if not respuestas:
             return None
         return round(sum(r.puntaje for r in respuestas) / len(respuestas), 1)
@@ -182,10 +187,11 @@ class RevisionPersonas(TimeStampedModel):
     @property
     def porcentajes_por_control(self):
         """Mismo cálculo que porcentaje_general, pero desglosado por cada control
-        (A.6.1, A.6.2, ...) en vez de sobre el total de la revisión."""
+        (A.6.1, A.6.2, ...) en vez de sobre el total de la revisión. Un control donde
+        todas sus preguntas quedaron en 'No aplica' no aparece en el resultado."""
         grupos = {}
         orden = []
-        respuestas = self.respuestas_checklist.select_related('pregunta').order_by(
+        respuestas = self.respuestas_checklist.select_related('pregunta').exclude(resultado='NA').order_by(
             'pregunta__control_codigo', 'pregunta__numero'
         )
         for r in respuestas:
@@ -235,10 +241,13 @@ class RespuestaChecklistPersonas(TimeStampedModel):
         CUMPLE_PARCIAL = 'CP', 'CP - Cumple parcialmente'
         NO_CUMPLE = 'NC', 'NC - No cumple'
         NO_EVIDENCIADO = 'NE', 'NE - No evidenciado'
+        NO_APLICA = 'NA', 'NA - No aplica'
 
     # Cuánto vale cada resultado hacia el % de cumplimiento de su pregunta — así todas las
     # preguntas en "Cumple" dan 100%. Cumple parcialmente cuenta la mitad; no cumple, no
-    # evidenciado y sin responder no suman nada (mismo criterio para las tres).
+    # evidenciado y sin responder no suman nada (mismo criterio para las tres). 'No aplica'
+    # no tiene puntaje: se excluye del cálculo (ver porcentaje_general más arriba) en vez
+    # de contar como 0.
     PUNTAJE_POR_RESULTADO = {
         Resultado.CUMPLE: 100,
         Resultado.CUMPLE_PARCIAL: 50,
@@ -253,7 +262,7 @@ class RespuestaChecklistPersonas(TimeStampedModel):
         PreguntaChecklistPersonas, on_delete=models.CASCADE, related_name='respuestas', db_column='preguntaId'
     )
     resultado = models.CharField(
-        max_length=2, choices=Resultado.choices, blank=True, verbose_name='Resultado (C / CP / NC / NE)'
+        max_length=2, choices=Resultado.choices, blank=True, verbose_name='Resultado (C / CP / NC / NE / NA)'
     )
     evidencia = models.TextField(blank=True, verbose_name='Evidencia / observación')
 
@@ -276,7 +285,7 @@ class RespuestaChecklistPersonas(TimeStampedModel):
 
 class RevisionOrganizacionales(RevisionAnexoABase):
     responsable = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='revisiones_organizacionales_como_responsable',
         verbose_name='Responsable de Gestión de Procesos',
@@ -322,7 +331,7 @@ class RespuestaChecklistOrganizacionales(RespuestaChecklistAnexoABase):
 
 class RevisionFisicos(RevisionAnexoABase):
     responsable = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='revisiones_fisicos_como_responsable',
         verbose_name='Responsable de Infraestructura y Recursos Físicos',
@@ -368,7 +377,7 @@ class RespuestaChecklistFisicos(RespuestaChecklistAnexoABase):
 
 class RevisionTecnologicos(RevisionAnexoABase):
     responsable = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        'accounts.Empleado',
         on_delete=models.PROTECT,
         related_name='revisiones_tecnologicos_como_responsable',
         verbose_name='Responsable de Tecnología',

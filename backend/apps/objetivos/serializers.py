@@ -1,24 +1,37 @@
 from rest_framework import serializers
 
-from .models import ActividadObjetivo, ArchivoAdjuntoActividad, Objetivo
+from .models import ActividadObjetivo, ArchivoAdjuntoActividad, Objetivo, SeguimientoActividadObjetivo
 
 
 class ArchivoAdjuntoActividadSerializer(serializers.ModelSerializer):
     class Meta:
         model = ArchivoAdjuntoActividad
-        fields = ['id', 'actividad', 'archivo', 'subido_en']
+        fields = ['id', 'seguimiento', 'archivo', 'subido_en']
         read_only_fields = ['id', 'subido_en']
 
 
-class ActividadObjetivoSerializer(serializers.ModelSerializer):
+class SeguimientoActividadObjetivoSerializer(serializers.ModelSerializer):
     archivos_adjuntos = ArchivoAdjuntoActividadSerializer(many=True, read_only=True)
+    estado = serializers.ChoiceField(choices=ActividadObjetivo.EstadoEjecucion.choices, read_only=True)
+
+    class Meta:
+        model = SeguimientoActividadObjetivo
+        fields = [
+            'id', 'actividad', 'periodo', 'plazo', 'notas', 'estado', 'archivos_adjuntos',
+            'creado_en', 'actualizado_en',
+        ]
+        read_only_fields = ['id', 'creado_en', 'actualizado_en']
+
+
+class ActividadObjetivoSerializer(serializers.ModelSerializer):
     estado_ejecucion = serializers.ChoiceField(choices=ActividadObjetivo.EstadoEjecucion.choices, read_only=True)
+    seguimientos_count = serializers.IntegerField(source='seguimientos.count', read_only=True)
 
     class Meta:
         model = ActividadObjetivo
         fields = [
-            'id', 'objetivo', 'actividad', 'responsables', 'recursos', 'periodo', 'plazo',
-            'estado_ejecucion', 'archivos_adjuntos', 'creado_en', 'actualizado_en',
+            'id', 'objetivo', 'actividad', 'responsables', 'recursos', 'periodo',
+            'estado_ejecucion', 'seguimientos_count', 'creado_en', 'actualizado_en',
         ]
         read_only_fields = ['id', 'creado_en', 'actualizado_en']
 

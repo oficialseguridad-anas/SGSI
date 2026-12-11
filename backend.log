@@ -1,3 +1,9 @@
 INFO:waitress:Serving on http://0.0.0.0:8000
+Not Found: /api/actividades-objetivo/
+WARNING:django.request:Not Found: /api/actividades-objetivo/
+Not Found: /api/seguimientos-actividad-objetivo/
+WARNING:django.request:Not Found: /api/seguimientos-actividad-objetivo/
 Unauthorized: /api/v1/auth/token/refresh/
 WARNING:django.request:Unauthorized: /api/v1/auth/token/refresh/
+WARNING:waitress.queue:Task queue depth is 1
+WARNING:waitress.queue:Task queue depth is 1

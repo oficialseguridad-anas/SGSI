@@ -144,13 +144,16 @@ export function ChecklistPersonasModal({ open, revision, onClose }: Props) {
 
   // Calculado en vivo a partir de las respuestas locales (no del valor guardado en el
   // servidor), para que el % se actualice al instante mientras se va diligenciando.
+  // Las filas en 'NA' (no aplica) se excluyen del cálculo (ni suman ni restan), igual que
+  // en el backend (porcentaje_general/porcentajes_por_control).
   function calcularPorcentaje(ids: number[]): number {
-    if (ids.length === 0) return 0;
-    const suma = ids.reduce((acumulado, id) => {
+    const aplicables = ids.filter((id) => filas.find((f) => f.id === id)?.resultado !== 'NA');
+    if (aplicables.length === 0) return 0;
+    const suma = aplicables.reduce((acumulado, id) => {
       const fila = filas.find((f) => f.id === id);
       return acumulado + (PUNTAJE_RESULTADO_CHECKLIST[fila?.resultado ?? ''] ?? 0);
     }, 0);
-    return Math.round((suma / ids.length) * 10) / 10;
+    return Math.round((suma / aplicables.length) * 10) / 10;
   }
 
   const porcentajeGeneral = calcularPorcentaje(filas.map((f) => f.id));
@@ -242,7 +245,7 @@ export function ChecklistPersonasModal({ open, revision, onClose }: Props) {
                     <tr>
                       <th style={celdaEncabezado({ width: 40 })}>N.</th>
                       <th style={celdaEncabezado({})}>Pregunta / criterio</th>
-                      <th style={celdaEncabezado({ width: 160 })}>Resultado (C / CP / NC / NE)</th>
+                      <th style={celdaEncabezado({ width: 160 })}>Resultado (C / CP / NC / NE / NA)</th>
                       <th style={celdaEncabezado({ width: 220 })}>Evidencia / observación</th>
                       <th style={celdaEncabezado({ width: 36 })} aria-label="Estado de guardado" />
                     </tr>

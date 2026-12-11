@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, DatePicker, Form, Input, Modal, Popconfirm, Select, Tag, Typography, Upload, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
-import { fetchUsuarios } from '../../accounts/api';
+import { fetchEmpleados } from '../../accounts/api';
 import { descargarArchivo, nombreDeArchivo } from '../../../shared/api/descargarArchivo';
 import {
   actualizarSeguimiento,
@@ -66,7 +66,11 @@ export function SeguimientoFormModal({ open, hallazgo, seguimiento, onClose }: P
   const [archivosExistentes, setArchivosExistentes] = useState<ArchivoAdjuntoSeguimiento[]>([]);
   const queryClient = useQueryClient();
 
-  const { data: usuarios } = useQuery({ queryKey: ['usuarios'], queryFn: fetchUsuarios, enabled: open });
+  const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
+  const opcionesEmpleados = empleados?.results.map((e) => ({
+    value: e.id,
+    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
+  }));
 
   // La verificación de eficacia solo tiene sentido si hay al menos una evidencia de
   // cierre que la respalde: sin evidencias, el campo queda bloqueado en "No
@@ -167,12 +171,7 @@ export function SeguimientoFormModal({ open, hallazgo, seguimiento, onClose }: P
           <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
         </Form.Item>
         <Form.Item name="responsables" label="Responsables">
-          <Select
-            mode="multiple"
-            showSearch
-            optionFilterProp="label"
-            options={usuarios?.results.map((u) => ({ value: u.id, label: `${u.nombre_completo} (${u.email})` }))}
-          />
+          <Select mode="multiple" showSearch optionFilterProp="label" options={opcionesEmpleados} />
         </Form.Item>
         <Form.Item name="fecha_seguimiento" label="Fecha de seguimiento">
           <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
