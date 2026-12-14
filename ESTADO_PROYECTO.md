@@ -2449,3 +2449,49 @@ se hizo con Objetivos en la sección 10.
 - Verificado: `npx tsc --noEmit -p .` y `npx oxlint` limpios en todos los archivos
   tocados (los únicos warnings de `oxlint` en todo el frontend son preexistentes en
   archivos no tocados en este cambio); backend reiniciado y probado con `curl` + JWT.
+
+## 13. Incidentes: botón "Descargar Excel" con la plantilla oficial MT-860-09 (2026-12-14, a pedido del usuario)
+
+- El usuario pidió un botón de descarga de Excel en el módulo de Incidentes, "así
+  como se hizo en el de Activos", usando el formato oficial
+  "MT-860-09-Matriz de incidentes V 1.0" (archivo que dejó en la raíz del repo).
+- Investigación previa (subagente `Explore`) encontró que **Activos no es en
+  realidad el patrón a clonar**: su botón genera el .xlsx 100% en el frontend con
+  SheetJS (`XLSX.json_to_sheet`), sin plantilla ni backend. El patrón que sí aplica
+  (porque hay que rellenar un formato institucional real) es el ya usado en
+  **Riesgos** (`excel_builder_matriz.py` + `@action` + descarga por blob), igual que
+  Auditorías/Documentos/Controles. Se implementó siguiendo ese patrón.
+- **Backend**:
+  - Se copió el archivo de la raíz a
+    `backend/apps/incidentes/excel_templates/MT-860-09-Matriz de incidentes V 1.0.xlsx`
+    (nueva carpeta, mismo criterio que las demás apps con plantilla propia).
+  - Nuevo `backend/apps/incidentes/excel_builder_matriz.py`: `load_workbook` de la
+    plantilla, hoja `'Matriz de accidentes y eventos'`, `FILA_INICIO = 6`,
+    `FILAS_PREARMADAS = 9` (filas 6 a 14, con C:D combinada para la fecha). Por cada
+    `Incidente` escribe B=`codigo` (mismo criterio que la columna "No." de
+    `IncidentesPage.tsx`, que ya usa `codigo` como número de fila), C=`fecha`
+    (`DD/MM/YYYY`), E=`hora` (`HH:MM`), F=`nombre_evento`, G=`descripcion`,
+    H=`get_tipo_display()`, I=`fuente`, J=`responsable.nombre_completo`,
+    K=`registrado_por.nombre_completo`. Si hay más de 9 incidentes, clona estilo y
+    merge C:D de la fila 14 para las filas adicionales (mismo mecanismo que
+    `riesgos/excel_builder_matriz.py`). Admite filtrar por `tipo` (querystring
+    repetida `?tipo=EVENTO&tipo=INCIDENTE`), opcional.
+  - Nueva acción `@action(detail=False, methods=['get'], url_path='matriz-xlsx')` en
+    `IncidenteViewSet` (`backend/apps/incidentes/views.py`), expuesta por el router
+    en `/api/v1/incidentes/matriz-xlsx/`, hereda los permisos del ViewSet
+    (`IsAuthenticated, DjangoModelPermissions`). Responde `HttpResponse` con
+    content-type de xlsx y `Content-Disposition: attachment;
+    filename="MT-860-09_Matriz_de_incidentes.xlsx"`.
+  - Verificado generando el archivo real contra los 26 incidentes existentes en
+    producción (17 filas extra clonadas desde la fila 14, merges correctos) y
+    probado el endpoint en caliente con `curl` + JWT tras reiniciar
+    `waitress-serve.exe` (HTTP 200, content-type correcto).
+- **Frontend**: `descargarMatrizIncidentes()` en
+  `frontend/src/features/incidentes/api.ts` (reutiliza el helper compartido
+  `shared/api/descargarArchivo.ts`, igual que Riesgos); botón "Descargar Excel" en
+  `IncidentesPage.tsx` junto a "Nuevo registro" (sin modal de filtros, a diferencia
+  de Riesgos, porque no se pidió filtrar por tipo desde la UI — el parámetro `tipo`
+  del endpoint queda disponible para un filtro futuro si se pide).
+- Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src/features/incidentes`
+  solo muestra el mismo warning preexistente de `exhaustive-deps` en
+  `IncidentesPage.tsx` (ya existía antes de este cambio, no introducido por él).

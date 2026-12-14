@@ -1,11 +1,11 @@
-import { PaperClipOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PaperClipOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Empty, Input, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { ErrorCarga } from '../../../shared/components/ErrorCarga';
 import { normalizarTexto } from '../../../shared/utils/normalizarTexto';
-import { eliminarIncidente, fetchIncidentes } from '../api';
+import { descargarMatrizIncidentes, eliminarIncidente, fetchIncidentes } from '../api';
 import { IncidenteFormModal } from '../components/IncidenteFormModal';
 import { PrevisualizarSoportesIncidenteModal } from '../components/PrevisualizarSoportesIncidenteModal';
 import { COLOR_TIPO_INCIDENTE, NOMBRE_TIPO_INCIDENTE } from '../tipoIncidente';
@@ -58,6 +58,11 @@ export function IncidentesPage() {
       queryClient.invalidateQueries({ queryKey: ['incidentes'] });
     },
     onError: () => message.error('No se pudo eliminar el registro.'),
+  });
+
+  const descargarMutation = useMutation({
+    mutationFn: descargarMatrizIncidentes,
+    onError: () => message.error('No se pudo descargar la matriz de incidentes.'),
   });
 
   function abrirCrear() {
@@ -157,9 +162,18 @@ export function IncidentesPage() {
     <Card
       title="Matriz de incidentes y eventos de seguridad de la información"
       extra={
-        hasPerm('incidentes.add_incidente') && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>Nuevo registro</Button>
-        )
+        <Space>
+          <Button
+            icon={<DownloadOutlined />}
+            loading={descargarMutation.isPending}
+            onClick={() => descargarMutation.mutate()}
+          >
+            Descargar Excel
+          </Button>
+          {hasPerm('incidentes.add_incidente') && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>Nuevo registro</Button>
+          )}
+        </Space>
       }
     >
       <ErrorCarga visible={isError} entidad="los incidentes" />

@@ -1,4 +1,5 @@
 import { apiClient } from '../../shared/api/client';
+import { descargarArchivo } from '../../shared/api/descargarArchivo';
 import type { ArchivoAdjuntoIncidente, Incidente, IncidenteInput } from './types';
 
 export async function fetchIncidentes() {
@@ -30,4 +31,8 @@ export async function subirArchivoIncidente(incidenteId: number, archivo: File) 
 
 export async function eliminarArchivoIncidente(id: number) {
   await apiClient.delete(`/archivos-adjuntos-incidente/${id}/`);
+}
+
+export async function descargarMatrizIncidentes() {
+  await descargarArchivo('/incidentes/matriz-xlsx/', 'MT-860-09_Matriz_de_incidentes.xlsx');
 }
