@@ -26,12 +26,16 @@ class SeguimientoActividadObjetivoSerializer(serializers.ModelSerializer):
 class ActividadObjetivoSerializer(serializers.ModelSerializer):
     estado_ejecucion = serializers.ChoiceField(choices=ActividadObjetivo.EstadoEjecucion.choices, read_only=True)
     seguimientos_count = serializers.IntegerField(source='seguimientos.count', read_only=True)
+    periodo_actual = serializers.CharField(read_only=True)
+    seguimiento_al_dia = serializers.BooleanField(read_only=True)
+    periodos_atrasados_adicionales = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = ActividadObjetivo
         fields = [
             'id', 'objetivo', 'actividad', 'responsables', 'recursos', 'periodo',
-            'estado_ejecucion', 'seguimientos_count', 'creado_en', 'actualizado_en',
+            'estado_ejecucion', 'seguimientos_count', 'periodo_actual', 'seguimiento_al_dia',
+            'periodos_atrasados_adicionales', 'creado_en', 'actualizado_en',
         ]
         read_only_fields = ['id', 'creado_en', 'actualizado_en']
 

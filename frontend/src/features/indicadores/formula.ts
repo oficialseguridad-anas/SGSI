@@ -20,7 +20,11 @@ export function parsearFormulaRatio(formula: string): FormulaRatio | null {
 }
 
 export function calcularResultadoRatio(numerador: number | null, denominador: number | null): number | null {
-  if (numerador === null || denominador === null || !denominador) return null;
+  if (numerador === null || denominador === null) return null;
+  // 0/0 ("no se presentó ningún caso este periodo") se trata como cumplimiento total: no
+  // hubo oportunidad de incumplir. Un numerador distinto de 0 con denominador 0 es un dato
+  // inconsistente (más casos buenos que el total), así que se deja sin calcular.
+  if (denominador === 0) return numerador === 0 ? 100 : null;
   return Math.round((numerador / denominador) * 100 * 100) / 100;
 }
 

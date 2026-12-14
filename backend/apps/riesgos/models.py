@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from apps.activos.models import Activo
 from apps.core.models import TimeStampedModel
+from apps.core.periodicidad import calcular_periodo_actual, calcular_periodos_exigidos
 from apps.core.validators import validar_extension_archivo, validar_tamano_archivo
 
 
@@ -124,6 +125,14 @@ class Riesgo(TimeStampedModel):
 
 
 class TratamientoRiesgo(TimeStampedModel):
+    """Tratamiento planeado para un riesgo. Es la "plantilla": qué se va a hacer y cada
+    cuánto se le hace seguimiento (frecuencia). El seguimiento real — con su propio
+    plazo, evidencia y reevaluación del riesgo residual — se registra aparte, una vez
+    por cada ocurrencia del periodo, en SeguimientoTratamientoRiesgo (mismo patrón que
+    Indicador/SeguimientoIndicador y ActividadObjetivo/SeguimientoActividadObjetivo:
+    un tratamiento con frecuencia Semestral/Trimestral/Mensual se revisa varias veces
+    al año y cada revisión necesita su propia evidencia, no una sola compartida)."""
+
     class Opcion(models.TextChoices):
         MITIGAR = 'MITIGAR', 'Mitigar'
         TRANSFERIR = 'TRANSFERIR', 'Transferir'
@@ -134,6 +143,12 @@ class TratamientoRiesgo(TimeStampedModel):
         PENDIENTE = 'PENDIENTE', 'Pendiente'
         VENCIDO = 'VENCIDO', 'Vencido'
         COMPLETADO = 'COMPLETADO', 'Completado'
+
+    class Frecuencia(models.TextChoices):
+        MENSUAL = 'MENSUAL', 'Mensual'
+        TRIMESTRAL = 'TRIMESTRAL', 'Trimestral'
+        SEMESTRAL = 'SEMESTRAL', 'Semestral'
+        ANUAL = 'ANUAL', 'Anual'
 
     riesgo = models.ForeignKey(Riesgo, on_delete=models.CASCADE, related_name='tratamientos', db_column='riesgoId')
     opcion = models.CharField(max_length=15, choices=Opcion.choices, verbose_name='Opción de tratamiento')
@@ -150,18 +165,128 @@ class TratamientoRiesgo(TimeStampedModel):
         verbose_name='Responsables',
         db_table='tratamientoRiesgoResponsablesEmpleado',
     )
-    fecha_limite = models.DateField(
-        null=True, blank=True, verbose_name='Fecha límite (plazo)', db_column='fechaLimite'
-    )
-    fecha_cierre = models.DateField(
-        null=True, blank=True, verbose_name='Fecha de seguimiento', db_column='fechaCierre'
-    )
-    fecha_proximo_seguimiento = models.DateField(
-        null=True, blank=True, verbose_name='Fecha de próximo seguimiento', db_column='fechaProximoSeguimiento'
-    )
     evidencias_esperadas = models.TextField(
         blank=True, verbose_name='Evidencias esperadas', db_column='evidenciasEsperadas'
     )
+    frecuencia = models.CharField(
+        max_length=15, choices=Frecuencia.choices, blank=True,
+        verbose_name='Frecuencia de seguimiento', db_column='frecuencia',
+    )
+
+    class Meta:
+        verbose_name = 'tratamiento de riesgo'
+        verbose_name_plural = 'tratamientos de riesgo'
+        ordering = ['riesgo', 'id']
+        db_table = 'tratamientoRiesgo'
+
+    def __str__(self):
+        return f'{self.riesgo} - {self.get_opcion_display()}'
+
+    @property
+    def estado(self):
+        """Estado agregado de todas las ocurrencias (seguimientos) de este tratamiento:
+        Vencido si alguna ocurrencia quedó sin evidencia después de su plazo (lo más
+        urgente de mostrar); si no, Pendiente si queda alguna ocurrencia todavía sin
+        completar; Completado solo si todas las ocurrencias registradas ya tienen
+        evidencia. Sin ningún seguimiento registrado, queda Pendiente (mismo criterio
+        que ActividadObjetivo.estado_ejecucion)."""
+        estados = [s.estado for s in self.seguimientos.all()]
+        if not estados:
+            return self.Estado.PENDIENTE
+        if self.Estado.VENCIDO in estados:
+            return self.Estado.VENCIDO
+        if self.Estado.PENDIENTE in estados:
+            return self.Estado.PENDIENTE
+        return self.Estado.COMPLETADO
+
+    @property
+    def ultimo_seguimiento(self):
+        """El seguimiento más recientemente creado (mayor id) — mismo criterio de
+        "último" que ya usa el frontend para decidir qué tratamiento mostrar de un
+        riesgo con varios (ver ultimoTratamientoDe() en RiesgosPage.tsx)."""
+        return max(self.seguimientos.all(), key=lambda s: s.id, default=None)
+
+    @property
+    def riesgo_residual(self):
+        """Riesgo residual de la revisión más reciente, o None si todavía no se ha
+        registrado ninguna."""
+        seguimiento = self.ultimo_seguimiento
+        return seguimiento.riesgo_residual if seguimiento else None
+
+    @property
+    def nivel_de_riesgo_residual(self):
+        """Nivel de riesgo residual de la revisión más reciente, según la misma matriz
+        de referencia usada en Riesgo."""
+        seguimiento = self.ultimo_seguimiento
+        return seguimiento.nivel_de_riesgo_residual if seguimiento else None
+
+    @property
+    def archivos_adjuntos(self):
+        """Evidencias de la revisión más reciente — se expone a este nivel solo para
+        que la vista de "último tratamiento de un riesgo" (RiesgosPage.tsx) pueda
+        seguir mostrando directamente sus soportes sin tener que abrir el detalle de
+        seguimientos."""
+        seguimiento = self.ultimo_seguimiento
+        return seguimiento.archivos_adjuntos.all() if seguimiento else ArchivoAdjuntoTratamiento.objects.none()
+
+    @property
+    def periodo_actual(self):
+        """Periodo cuya revisión se exige a día de hoy, según la frecuencia — mismo
+        criterio que Indicador.periodo_actual / ActividadObjetivo.periodo_actual (ver
+        apps.core.periodicidad.calcular_periodo_actual). Un tratamiento sin frecuencia
+        definida (frecuencia == '') se trata como Anual."""
+        return calcular_periodo_actual(self.frecuencia)
+
+    @property
+    def seguimiento_periodo_actual(self):
+        """El seguimiento registrado para el periodo actualmente exigido, o None si falta."""
+        periodo_actual = self.periodo_actual
+        for seguimiento in self.seguimientos.all():
+            if seguimiento.periodo == periodo_actual:
+                return seguimiento
+        return None
+
+    @property
+    def seguimiento_al_dia(self):
+        """True si ya existe un seguimiento registrado para el periodo actualmente exigido."""
+        return self.seguimiento_periodo_actual is not None
+
+    @property
+    def periodos_pendientes(self):
+        """Todos los periodos exigidos desde que existe el tratamiento hasta el periodo
+        actual (inclusive) que todavía no tienen seguimiento registrado, no solo el más
+        reciente. Sirve para detectar un backlog de varias revisiones atrasadas."""
+        periodos_exigidos = calcular_periodos_exigidos(self.frecuencia, self.creado_en.date())
+        periodos_registrados = set(self.seguimientos.values_list('periodo', flat=True))
+        return [p for p in periodos_exigidos if p not in periodos_registrados]
+
+    @property
+    def periodos_atrasados_adicionales(self):
+        """Cantidad de periodos atrasados además del periodo actual (que ya se muestra
+        aparte vía seguimiento_al_dia/periodo_actual) — un contador de backlog sin
+        enumerar cada periodo individualmente."""
+        total_pendientes = len(self.periodos_pendientes)
+        if not self.seguimiento_al_dia:
+            return max(total_pendientes - 1, 0)
+        return total_pendientes
+
+
+class SeguimientoTratamientoRiesgo(TimeStampedModel):
+    """Registro de una ocurrencia concreta de la revisión de un tratamiento (ej. el
+    semestre 1 de 2026 de un tratamiento Semestral), con su propio plazo, evidencia y
+    reevaluación del riesgo residual — igual que SeguimientoActividadObjetivo para
+    ActividadObjetivo."""
+
+    tratamiento = models.ForeignKey(
+        TratamientoRiesgo, on_delete=models.CASCADE, related_name='seguimientos', db_column='tratamientoId',
+        verbose_name='Tratamiento',
+    )
+    periodo = models.CharField(max_length=50, verbose_name='Periodo')
+    plazo = models.DateField(null=True, blank=True, verbose_name='Fecha límite (plazo)', db_column='plazo')
+    fecha_cierre = models.DateField(
+        null=True, blank=True, verbose_name='Fecha de seguimiento', db_column='fechaCierre'
+    )
+    notas = models.TextField(blank=True, verbose_name='Notas')
     probabilidad_residual = models.PositiveSmallIntegerField(
         choices=NivelProbabilidad.choices, null=True, blank=True, db_column='probabilidadResidual'
     )
@@ -173,13 +298,13 @@ class TratamientoRiesgo(TimeStampedModel):
     )
 
     class Meta:
-        verbose_name = 'tratamiento de riesgo'
-        verbose_name_plural = 'tratamientos de riesgo'
-        ordering = ['fecha_limite']
-        db_table = 'tratamientoRiesgo'
+        verbose_name = 'seguimiento de tratamiento de riesgo'
+        verbose_name_plural = 'seguimientos de tratamiento de riesgo'
+        db_table = 'seguimientoTratamientoRiesgo'
+        ordering = ['tratamiento', 'plazo']
 
     def __str__(self):
-        return f'{self.riesgo} - {self.get_opcion_display()}'
+        return f'{self.tratamiento_id} - {self.periodo}'
 
     def save(self, *args, **kwargs):
         if self.probabilidad_residual and self.impacto_residual:
@@ -189,17 +314,17 @@ class TratamientoRiesgo(TimeStampedModel):
     @property
     def estado(self):
         """Se calcula solo: Completado si ya tiene alguna evidencia adjunta; si no,
-        Vencido cuando la fecha límite ya pasó, o Pendiente en cualquier otro caso
-        (mismo criterio que ActividadObjetivo.estado_ejecucion)."""
+        Vencido cuando el plazo ya pasó, o Pendiente en cualquier otro caso."""
         if self.archivos_adjuntos.exists():
-            return self.Estado.COMPLETADO
-        if self.fecha_limite and self.fecha_limite < timezone.localdate():
-            return self.Estado.VENCIDO
-        return self.Estado.PENDIENTE
+            return TratamientoRiesgo.Estado.COMPLETADO
+        if self.plazo and self.plazo < timezone.localdate():
+            return TratamientoRiesgo.Estado.VENCIDO
+        return TratamientoRiesgo.Estado.PENDIENTE
 
     @property
     def nivel_de_riesgo_residual(self):
-        """Nivel de riesgo residual, según la misma matriz de referencia usada en Riesgo."""
+        """Nivel de riesgo residual de esta revisión, según la misma matriz de
+        referencia usada en Riesgo."""
         if not self.probabilidad_residual or not self.impacto_residual:
             return None
         return Riesgo.NivelDeRiesgo(
@@ -209,19 +334,19 @@ class TratamientoRiesgo(TimeStampedModel):
 
 def ruta_soporte_tratamiento(instance, nombre_archivo):
     """riesgos/tratamientos/<año actual>/<código del riesgo>/<archivo> — se usa el año
-    de la subida (no el de creación del tratamiento) porque es "carpeta del año
-    actual", y el código del riesgo en vez de su id porque es el identificador que
-    usan las personas para ubicar la evidencia."""
+    de la subida (no el de creación del seguimiento), y el código del riesgo en vez de
+    su id porque es el identificador que usan las personas para ubicar la evidencia."""
     anio = timezone.localdate().year
-    codigo = instance.tratamiento.riesgo.codigo
+    codigo = instance.seguimiento.tratamiento.riesgo.codigo
     return f'riesgos/tratamientos/{anio}/{codigo}/{nombre_archivo}'
 
 
 class ArchivoAdjuntoTratamiento(models.Model):
-    """Uno de los posibles varios archivos adjuntos como evidencia de un tratamiento."""
+    """Uno de los posibles varios archivos adjuntos como evidencia de un seguimiento de tratamiento."""
 
-    tratamiento = models.ForeignKey(
-        TratamientoRiesgo, on_delete=models.CASCADE, related_name='archivos_adjuntos', db_column='tratamientoId'
+    seguimiento = models.ForeignKey(
+        SeguimientoTratamientoRiesgo, on_delete=models.CASCADE, related_name='archivos_adjuntos',
+        db_column='seguimientoId',
     )
     archivo = models.FileField(
         upload_to=ruta_soporte_tratamiento, verbose_name='Archivo', max_length=255,

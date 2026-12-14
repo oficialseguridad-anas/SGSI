@@ -2,6 +2,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.core.models import TimeStampedModel
+from apps.core.periodicidad import calcular_periodo_actual, calcular_periodos_exigidos
 from apps.core.validators import validar_extension_archivo, validar_tamano_archivo
 
 
@@ -98,6 +99,47 @@ class ActividadObjetivo(TimeStampedModel):
         if self.EstadoEjecucion.PENDIENTE in estados:
             return self.EstadoEjecucion.PENDIENTE
         return self.EstadoEjecucion.COMPLETADA
+
+    @property
+    def periodo_actual(self):
+        """Periodo cuya ocurrencia se exige a día de hoy, según la periodicidad — mismo
+        criterio que `Indicador.periodo_actual` en indicadores (ver
+        `apps.core.periodicidad.calcular_periodo_actual`). Una actividad sin periodicidad
+        definida (`periodo == ''`) se trata como Anual."""
+        return calcular_periodo_actual(self.periodo)
+
+    @property
+    def seguimiento_periodo_actual(self):
+        """El seguimiento registrado para el periodo actualmente exigido, o None si falta."""
+        periodo_actual = self.periodo_actual
+        for seguimiento in self.seguimientos.all():
+            if seguimiento.periodo == periodo_actual:
+                return seguimiento
+        return None
+
+    @property
+    def seguimiento_al_dia(self):
+        """True si ya existe un seguimiento registrado para el periodo actualmente exigido."""
+        return self.seguimiento_periodo_actual is not None
+
+    @property
+    def periodos_pendientes(self):
+        """Todos los periodos exigidos desde que existe la actividad hasta el periodo
+        actual (inclusive) que todavía no tienen seguimiento registrado, no solo el más
+        reciente. Sirve para detectar un backlog de varias ocurrencias atrasadas."""
+        periodos_exigidos = calcular_periodos_exigidos(self.periodo, self.creado_en.date())
+        periodos_registrados = set(self.seguimientos.values_list('periodo', flat=True))
+        return [p for p in periodos_exigidos if p not in periodos_registrados]
+
+    @property
+    def periodos_atrasados_adicionales(self):
+        """Cantidad de periodos atrasados además del periodo actual (que ya se muestra
+        aparte vía `seguimiento_al_dia`/`periodo_actual`) — un contador de backlog sin
+        enumerar cada periodo individualmente."""
+        total_pendientes = len(self.periodos_pendientes)
+        if not self.seguimiento_al_dia:
+            return max(total_pendientes - 1, 0)
+        return total_pendientes
 
 
 class SeguimientoActividadObjetivo(TimeStampedModel):

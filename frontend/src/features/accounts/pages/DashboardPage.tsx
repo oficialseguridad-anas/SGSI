@@ -1,5 +1,12 @@
-import { AimOutlined, AuditOutlined, DatabaseOutlined, LineChartOutlined, WarningOutlined } from '@ant-design/icons';
-import { Card, Col, Row, Space, Tag, Typography } from 'antd';
+import {
+  AimOutlined,
+  AuditOutlined,
+  ClockCircleOutlined,
+  DatabaseOutlined,
+  LineChartOutlined,
+  WarningOutlined,
+} from '@ant-design/icons';
+import { Badge, Card, Col, Collapse, Row, Space, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { GraficaActivosPorClase } from '../../dashboard/components/GraficaActivosPorClase';
@@ -15,6 +22,8 @@ import { GraficaObjetivosPorProceso } from '../../dashboard/components/GraficaOb
 import { GraficaRiesgosEstado } from '../../dashboard/components/GraficaRiesgosEstado';
 import { GraficaRiesgosPorNivel } from '../../dashboard/components/GraficaRiesgosPorNivel';
 import { GraficaRiesgosTratamiento } from '../../dashboard/components/GraficaRiesgosTratamiento';
+import { PanelSeguimientosPendientes } from '../../dashboard/components/PanelSeguimientosPendientes';
+import { usePendientesSeguimiento } from '../../dashboard/pendientes';
 
 const { Title, Paragraph } = Typography;
 
@@ -42,6 +51,7 @@ function SeccionModulo({ icono, titulo, children }: SeccionModuloProps) {
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { pendientes } = usePendientesSeguimiento();
 
   return (
     <>
@@ -56,6 +66,25 @@ export function DashboardPage() {
           Roles asignados: {user?.roles.length ? user.roles.map((r) => <Tag key={r}>{r}</Tag>) : 'Ninguno'}
         </Paragraph>
       </Card>
+
+      <Collapse
+        style={{ marginBottom: 16 }}
+        items={[
+          {
+            key: 'pendientes',
+            label: (
+              <Space size={8}>
+                <span style={{ color: '#0f5c4f', fontSize: 16 }}>
+                  <ClockCircleOutlined />
+                </span>
+                <span>Seguimientos pendientes</span>
+                {pendientes.length > 0 && <Badge count={pendientes.length} />}
+              </Space>
+            ),
+            children: <PanelSeguimientosPendientes />,
+          },
+        ]}
+      />
 
       <SeccionModulo icono={<DatabaseOutlined />} titulo="Activos">
         <Col xs={24} lg={12}>

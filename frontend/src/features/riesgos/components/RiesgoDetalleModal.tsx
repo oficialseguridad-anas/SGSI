@@ -114,8 +114,14 @@ export function RiesgoDetalleModal({ open, riesgo, onClose }: Props) {
                     </Tag>
                   ) : '—',
               },
-              { title: 'Fecha límite', dataIndex: 'fecha_limite', key: 'fecha_limite', render: (v: string | null) => v ?? '—' },
-              { title: 'Fecha cierre', dataIndex: 'fecha_cierre', key: 'fecha_cierre', render: (v: string | null) => v ?? '—' },
+              { title: 'Seguimientos', dataIndex: 'seguimientos_count', key: 'seguimientos_count' },
+              {
+                title: 'Al día',
+                dataIndex: 'seguimiento_al_dia',
+                key: 'seguimiento_al_dia',
+                render: (alDia: boolean) =>
+                  alDia ? <Tag color="green">Sí</Tag> : <Tag color="red">No</Tag>,
+              },
             ]}
           />
         </>

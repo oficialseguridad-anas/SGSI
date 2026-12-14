@@ -20,7 +20,9 @@ export interface Indicador {
   analisis: string;
   accion: string;
   seguimientos_count: number;
+  periodo_actual: string;
   seguimiento_al_dia: boolean;
+  periodos_atrasados_adicionales: number;
   cumplimiento_actual: EstadoCumplimiento | null;
 }
 

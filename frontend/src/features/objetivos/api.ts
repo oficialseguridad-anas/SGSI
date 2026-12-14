@@ -28,6 +28,11 @@ export async function eliminarObjetivo(id: number) {
   await apiClient.delete(`/objetivos/${id}/`);
 }
 
+export async function fetchTodasLasActividades() {
+  const { data } = await apiClient.get<{ results: ActividadObjetivo[]; count: number }>('/actividades-objetivo/');
+  return data;
+}
+
 export async function fetchActividades(objetivoId: number) {
   const { data } = await apiClient.get<{ results: ActividadObjetivo[]; count: number }>('/actividades-objetivo/', {
     params: { objetivo: objetivoId },

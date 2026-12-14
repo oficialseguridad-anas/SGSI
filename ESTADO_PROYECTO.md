@@ -2040,6 +2040,30 @@ excluyendo `/auth/token/`, `/auth/token/verificar-otp/` y
 `/auth/token/refresh/` de esa lógica. Revisar que esta exclusión siga vigente
 si se tocan las rutas de autenticación.
 
+En `backend/apps/auditorias/models.py`, `Hallazgo.estado` calculaba el estado
+mirando **solo el seguimiento más reciente** (`order_by('-id').first()`): si
+ese último seguimiento ya tenía una verificación de eficacia distinta de "No
+Implementado", el hallazgo se marcaba "Cerrada" aunque seguimientos anteriores
+(creados antes, con otro id) siguieran sin gestionar. Reportado por el usuario
+con un caso real (H-011, 3 seguimientos: uno "No Implementado" y dos "Eficaz",
+aparecía Cerrada). Se corrigió para que mire **todos** los seguimientos:
+"Cerrada" solo si ninguno queda en "No Implementado". Verificado con los datos
+reales: H-011 pasó de "Cerrada" a "En proceso"; los hallazgos con todos sus
+seguimientos ya gestionados (H-007, H-008, H-009, H-012, H-015) siguen en
+"Cerrada" sin cambios.
+
+En `frontend/src/features/indicadores/formula.ts`, `calcularResultadoRatio`
+devolvía `null` (sin calcular, "—" en la tabla) apenas el denominador fuera 0,
+sin importar el numerador. Caso real reportado por el usuario: indicador B1
+("incidentes cerrados dentro del SLA / total de incidentes") con 0 incidentes
+en el semestre (0/0) — lógicamente debería ser 100% de cumplimiento (no hubo
+ningún incidente que incumpliera el SLA), pero quedaba en blanco. Se corrigió
+para que 0/0 se calcule como 100 (ningún caso, ninguna oportunidad de
+incumplir); un numerador distinto de 0 con denominador 0 sigue sin calcularse
+(dato inconsistente). El único registro ya guardado que tenía este caso
+(indicador B1, periodo 2026-S1) se corrigió a mano por `shell` para que
+quedara consistente sin que alguien tuviera que reabrirlo y reguardarlo.
+
 ## 7. Pendientes / cosas sin resolver
 
 - Backups automáticos: scripts hechos y probados end-to-end (ver sección 5),
@@ -2237,3 +2261,191 @@ exigir evidencia de las demás ocurrencias del año.
   establecido en este proyecto es que los permisos de un modelo nuevo no se
   asignan solos a los grupos existentes, hay que agregarlos ahí igual que se hizo
   cuando se creó `SeguimientoIndicador`.
+
+## 11. Visibilidad de seguimientos pendientes (badge + panel en Dashboard) (2026-12-14, a pedido del usuario)
+
+**Motivo**: el usuario reportó que, con muchos módulos usando seguimiento por
+periodicidad (Indicadores, Objetivos), no había forma de notar a simple vista que
+un periodo ya exigible (ej. el segundo semestre, una vez pasado el mes de gracia)
+seguía sin su seguimiento registrado — había que entrar módulo por módulo a
+revisarlo. Pidió opciones; eligió implementar dos a la vez: **badge con contador en
+el menú lateral** y **panel centralizado de pendientes en el Dashboard** (no eligió
+una tercera opción presentada, igualar la columna "Al día/Pendiente" de Objetivos a
+la de Indicadores como pantalla aparte, aunque esa lógica era, de todas formas, un
+prerrequisito técnico de las dos que sí eligió).
+
+- **`backend/apps/core/periodicidad.py`** (nuevo): se extrajo la lógica de cálculo
+  de periodo — antes vivía solo dentro de `Indicador` — a dos funciones
+  reutilizables: `formatear_periodo(frecuencia, anio, mes)` y
+  `calcular_periodo_actual(frecuencia)`. `calcular_periodo_actual` devuelve el
+  **último periodo cuyo mes de gracia ya pasó completo** (no el periodo "abierto"
+  actual): ej. en Semestral, a 2026-12-14 devuelve `'2026-S1'`, no `'2026-S2'`
+  (el S2 todavía no cierra hasta el 31 de diciembre). `Indicador.periodo_actual`
+  ahora solo llama a esta función (antes tenía su propia copia de
+  `_DURACION_MESES`/`_formatear_periodo`); se agregaron las mismas propiedades
+  (`periodo_actual`, `seguimiento_periodo_actual`, `seguimiento_al_dia`) a
+  `ActividadObjetivo`, que antes no las tenía (quedó pendiente de la sección 10).
+  Frecuencia vacía (`ActividadObjetivo.periodo == ''`) se trata como Anual, igual
+  que ya hacía `frontend/src/features/objetivos/periodos.ts`.
+- **Serializers**: `IndicadorSerializer` y `ActividadObjetivoSerializer` exponen
+  ahora `periodo_actual` (y este último también `seguimiento_al_dia`). Verificado
+  con `curl` + JWT tras reiniciar el backend: por ejemplo A2 devuelve
+  `"periodo_actual": "2026-S1", "seguimiento_al_dia": false` (le falta
+  efectivamente el seguimiento de ese semestre).
+- **`frontend/src/features/dashboard/pendientes.ts`** (nuevo): hook
+  `usePendientesSeguimiento()` que junta, en una sola lista `ItemPendiente[]`, los
+  indicadores y actividades de objetivos con `seguimiento_al_dia === false`
+  (filtrando primero por los permisos `indicadores.view_indicador` /
+  `objetivos.view_actividadobjetivo`, vía `useAuth().hasPerm`). Usa
+  `fetchIndicadores()` y la nueva `fetchTodasLasActividades()` (sin filtrar por
+  `objetivo`, aprovechando que `PAGE_SIZE=500` en DRF trae todo en una sola página
+  al volumen de datos actual — no hizo falta un endpoint de agregación nuevo).
+- **Badge en el menú lateral** (`frontend/src/shared/layout/Shell.tsx`): los items
+  "Indicadores" y "Objetivos" del menú muestran un `Badge` de Ant Design con la
+  cantidad de pendientes de cada módulo, reutilizando el mismo hook. Se quitó el
+  `useMemo` que envolvía la construcción de `items` (generaba warnings de
+  `oxlint`/`react-hooks(exhaustive-deps)` porque el objeto de conteos es nuevo en
+  cada render) — el cálculo es barato y el menú rerenderiza poco, así que ahora se
+  construye de forma directa en cada render.
+- **Panel en el Dashboard**
+  (`frontend/src/features/dashboard/components/PanelSeguimientosPendientes.tsx`,
+  insertado en `DashboardPage.tsx` justo debajo de la tarjeta de bienvenida): tabla
+  con todos los pendientes de todos los módulos (módulo, código, nombre, periodo
+  que falta, link directo al módulo); muestra un `Empty` cuando no hay pendientes.
+- **No requirió cambios de permisos**: es una vista de solo lectura que reutiliza
+  los permisos `view_indicador`/`view_actividadobjetivo` que ya existían.
+- Verificado: `npx tsc --noEmit -p .` y `npx oxlint` limpios en todos los archivos
+  tocados; backend reiniciado y probado con `curl` + JWT.
+- **Acordeón en vez de tarjeta siempre visible** (mismo día, a pedido del usuario):
+  el panel ocupaba mucho espacio sobre las gráficas del Dashboard. Se cambió la
+  `Card` por un `Collapse` de Ant Design (cerrado por defecto), con un `Badge` en
+  el título mostrando la cantidad total de pendientes.
+- **Backlog de periodos atrasados** (2026-12-14, a pedido del usuario, tras
+  preguntar "¿así quedó el ejercicio?" con un caso concreto: frecuencia semestral,
+  si no se ha hecho nada desde 2025, en enero de 2027 debería avisar de los
+  semestres atrasados, no solo del más reciente). Se confirmó que efectivamente
+  **no** quedaba así: `seguimiento_al_dia`/`periodo_actual` solo miran el único
+  periodo más reciente exigido (con su mes de gracia, que se mantiene sin
+  cambios — decisión del usuario), sin acumular atrasados de periodos anteriores
+  sin medir. El usuario eligió, entre las opciones presentadas, **no enumerar
+  cada periodo atrasado uno por uno**, sino agregar solo un contador junto al
+  periodo pendiente más reciente.
+  - `backend/apps/core/periodicidad.py`: nueva función
+    `calcular_periodos_exigidos(frecuencia, fecha_inicio)` — genera la lista
+    completa de periodos exigidos desde `fecha_inicio` (la fecha de creación del
+    indicador/actividad) hasta el `periodo_actual` (inclusive), usando el mismo
+    criterio de mes de gracia que `calcular_periodo_actual`.
+  - `Indicador`/`ActividadObjetivo` ganan las propiedades `periodos_pendientes`
+    (todos los periodos exigidos sin seguimiento registrado) y
+    `periodos_atrasados_adicionales` (el conteo de esos pendientes **sin contar**
+    el periodo actual, que ya se muestra aparte vía `seguimiento_al_dia`/
+    `periodo_actual` — si el periodo actual también está pendiente, se resta 1
+    para no contarlo dos veces).
+  - Expuesto en ambos serializers como `periodos_atrasados_adicionales`.
+  - Verificado con fechas simuladas (`unittest.mock.patch` sobre
+    `apps.core.periodicidad.timezone.localdate`) replicando el ejemplo exacto del
+    usuario: con "hoy" = 15-ene-2027 y `creado_en` = 1-ene-2025 sin ningún
+    seguimiento, `calcular_periodos_exigidos('SEMESTRAL', ...)` devuelve
+    `['2025-S1', '2025-S2', '2026-S1']` (3 periodos, el `periodo_actual` sigue
+    siendo `2026-S1` por el mes de gracia); con "hoy" = 15-feb-2027 (ya pasado el
+    mes de gracia de 2026-S2) pasan a ser 4 (`..., '2026-S2'`). Confirmado también
+    contra datos reales vía `curl` + JWT tras reiniciar el backend (indicadores
+    actuales en 0 atrasados adicionales, como corresponde: no hay backlog real
+    todavía).
+  - **Frontend**: `ItemPendiente` (en `pendientes.ts`) gana `atrasadosAdicionales`;
+    `PanelSeguimientosPendientes.tsx` muestra un `Tag` rojo "+N atrasados más"
+    junto al periodo pendiente cuando `atrasadosAdicionales > 0`. El badge del
+    menú lateral (`Shell.tsx`) no cambió: sigue contando 1 por indicador/
+    actividad pendiente, no el backlog de cada uno.
+
+## 12. Riesgos: frecuencia de seguimiento del tratamiento (2026-12-14, a pedido del usuario)
+
+**Motivo**: el usuario pidió llevar al módulo de Riesgos el mismo mecanismo de
+"frecuencia + notificación de pendientes" que ya tenían Indicadores y Objetivos.
+Se presentaron opciones (anclar la periodicidad al riesgo mismo vs. al tratamiento;
+replicar el patrón completo vs. una versión ligera) y el usuario eligió: periodicidad
+sobre el **tratamiento** (no sobre el riesgo en sí) y **patrón completo**, igual que
+se hizo con Objetivos en la sección 10.
+
+- **Antes**: `TratamientoRiesgo` mezclaba dos roles en una sola fila — era a la vez
+  la "plantilla" (qué se iba a hacer) y el registro de una única ocurrencia (un
+  `fecha_limite`, un `fecha_cierre`, un `fecha_proximo_seguimiento` suelto sin tipo
+  de frecuencia, una sola reevaluación de probabilidad/impacto residual, y los
+  archivos adjuntos acumulados sin distinguir de qué revisión eran).
+- **Decisión de diseño**: igual que en la sección 10, `TratamientoRiesgo` pasa a ser
+  la plantilla (opción, acción de mitigación, recursos, responsables, evidencias
+  esperadas, y el nuevo campo **`frecuencia`** — MENSUAL/TRIMESTRAL/SEMESTRAL/ANUAL,
+  vacío tratado como Anual). El seguimiento real de cada revisión — con su propio
+  plazo, fecha de seguimiento, notas, reevaluación de probabilidad/impacto residual
+  y evidencias — se registra aparte, una vez por cada ocurrencia, en el nuevo modelo
+  `riesgos.SeguimientoTratamientoRiesgo`. `ArchivoAdjuntoTratamiento` ahora cuelga de
+  `SeguimientoTratamientoRiesgo` (campo `seguimiento`, antes `tratamiento` apuntaba
+  directo a `TratamientoRiesgo`).
+- **Compatibilidad hacia atrás pensada a propósito**: para no tener que reescribir
+  `RiesgosPage.tsx` (que ya mostraba, por cada riesgo, el estado/nivel residual/
+  evidencias del "tratamiento más reciente" — criterio `ultimoTratamientoDe()`, ver
+  sección 5), `TratamientoRiesgo` expone `estado` (ahora **agregado** sobre todos sus
+  seguimientos, mismo criterio que `ActividadObjetivo.estado_ejecucion`: Vencido si
+  alguno quedó vencido, Pendiente si falta alguno, Completado solo si todos lo están)
+  y las propiedades `riesgo_residual`/`nivel_de_riesgo_residual`/`archivos_adjuntos`
+  como **pass-through al último seguimiento** (el de mayor id — mismo criterio
+  "último gana" que ya usaba el frontend). Gracias a esto, `RiesgosPage.tsx` y
+  `RiesgoDetalleModal.tsx` casi no necesitaron cambios de lógica, solo de columnas.
+- **`TratamientoRiesgo` gana las mismas propiedades de periodicidad** que
+  `Indicador`/`ActividadObjetivo`: `periodo_actual`, `seguimiento_periodo_actual`,
+  `seguimiento_al_dia`, `periodos_pendientes`, `periodos_atrasados_adicionales`
+  (reutilizando `apps.core.periodicidad`, sección 11 — sin duplicar la lógica de
+  mes de gracia/backlog una tercera vez).
+- **Migración de datos** (`backend/apps/riesgos/migrations/
+  0024_seguimiento_tratamiento_riesgo.py`, escrita a mano, mismo patrón que la de
+  Objetivos en la sección 10): por cada `TratamientoRiesgo` existente se crea un
+  primer `SeguimientoTratamientoRiesgo`, calculando su `periodo` a partir del año/mes
+  de `fecha_limite` (o de `creado_en` si no tenía), copiando `fecha_cierre` y los
+  residuales ya cargados tal cual. `fecha_proximo_seguimiento` no tiene equivalente
+  directo en el nuevo esquema (reemplazado por periodo/periodo_actual) — si tenía
+  valor, se preserva como texto dentro de `notas` para no perder el dato. Los
+  archivos adjuntos existentes se reasignan a ese primer seguimiento. Backup de la
+  BD tomado antes (vía `backend/scripts/backup_sgsi.ps1`, el mecanismo ya
+  establecido — ver sección 5) y verificado antes/después: 25 tratamientos → 25
+  seguimientos creados (1 por tratamiento), 32 archivos reasignados, 0 huérfanos.
+- **Backend**: nuevo `SeguimientoTratamientoRiesgoViewSet` en
+  `apps/riesgos/views.py`, registrado en `apps/riesgos/urls.py` como
+  `/seguimientos-tratamiento-riesgo/` (filtra por `tratamiento`).
+  `excel_builder_matriz.py` (Matriz de Riesgos FO-440-14) actualizado para leer
+  plazo/residuales/fecha de seguimiento del "último seguimiento" del tratamiento en
+  vez de directo del tratamiento. `admin.py` simplificado (se quitó el widget
+  personalizado de subida múltiple de archivos del admin de `TratamientoRiesgo`, ya
+  que esa comodidad ahora vive en el formulario normal de la aplicación, igual que
+  en Objetivos) y se agregó `SeguimientoTratamientoRiesgoAdmin`.
+  Probado con `curl` + JWT: crear un segundo seguimiento sin evidencia para un
+  tratamiento que ya estaba `Completado` (con su único seguimiento con evidencia)
+  hace que `estado` pase a `Pendiente` y `seguimientos_count` pase de 1 a 2; al
+  eliminar ese seguimiento de prueba, vuelve a `Completado`.
+- **Frontend**: `TratamientoFormModal.tsx` quedó solo con los campos de la plantilla
+  (opción, acción, recursos, responsables, evidencias esperadas, frecuencia) — ya no
+  pide fechas, residuales ni evidencias. Nuevos componentes
+  `SeguimientoTratamientoFormModal.tsx` (formulario de una revisión: año +
+  sub-periodo según la frecuencia, plazo, fecha de seguimiento, notas, residuales con
+  cálculo en vivo del riesgo/nivel residual, evidencias — igual que
+  `objetivos/components/SeguimientoActividadFormModal.tsx`) y
+  `GestionarSeguimientosTratamientoModal.tsx` (tabla de revisiones de un
+  tratamiento, con botón "Agregar seguimiento"). `GestionarTratamientoModal.tsx`
+  quitó las columnas "Fecha límite"/"Riesgo residual" propias y agregó "Frecuencia"
+  y "Seguimiento" (botón "Gestionar (n)"). Nuevo archivo
+  `frontend/src/features/riesgos/periodos.ts` (copia exacta del de Objetivos,
+  tipado para `FrecuenciaTratamiento`).
+- **Pendientes del dashboard extendidas a Riesgos**: `usePendientesSeguimiento()`
+  (sección 11) ahora también recorre `Riesgo.tratamientos[]` y agrega los
+  tratamientos con `seguimiento_al_dia === false` a la lista de pendientes (permiso
+  `riesgos.view_tratamientoriesgo`); el badge del menú lateral del item "Riesgos" y
+  el panel del Dashboard ya los muestran igual que a Indicadores/Objetivos.
+- **Pendiente para el usuario** (no es código, es administración, mismo caso que ya
+  quedó anotado para `SeguimientoActividadObjetivo` en la sección 10): los roles/
+  grupos de Django que no sean superusuario necesitan que se les asignen a mano,
+  desde `/admin/auth/group/`, los permisos nuevos de
+  `riesgos.seguimientotratamientoriesgo` (add/change/delete/view) — verificado que
+  hoy ningún grupo (`Auditor de prueba`, `Consulta`, `Gestion`, `LIMITADO`, etc.) los
+  tiene todavía.
+- Verificado: `npx tsc --noEmit -p .` y `npx oxlint` limpios en todos los archivos
+  tocados (los únicos warnings de `oxlint` en todo el frontend son preexistentes en
+  archivos no tocados en este cambio); backend reiniciado y probado con `curl` + JWT.

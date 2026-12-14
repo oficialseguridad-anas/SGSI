@@ -57,6 +57,10 @@ def _ultimo_tratamiento(riesgo):
     return max(riesgo.tratamientos.all(), key=lambda t: t.id, default=None)
 
 
+def _ultimo_seguimiento(tratamiento):
+    return max(tratamiento.seguimientos.all(), key=lambda s: s.id, default=None)
+
+
 def _estado_tratamiento(riesgo):
     """Mismo criterio que la UI (ver ultimoTratamientoDe()?.estado ?? 'SIN_TRATAMIENTO'
     en RiesgosPage.tsx): el estado del último tratamiento, o 'SIN_TRATAMIENTO' si el
@@ -79,18 +83,19 @@ def _escribir_fila(ws, fila, riesgo):
     ws.cell(row=fila, column=14, value='\n'.join(u.nombre_completo for u in riesgo.propietarios_riesgo.all()))  # N
 
     if tratamiento:
+        seguimiento = _ultimo_seguimiento(tratamiento)
         ws.cell(row=fila, column=9, value=tratamiento.get_opcion_display())  # I
         ws.cell(row=fila, column=12, value=tratamiento.accion_mitigacion)  # L
         ws.cell(row=fila, column=13, value=tratamiento.recursos_necesarios)  # M
-        celda_plazo = ws.cell(row=fila, column=15, value=tratamiento.fecha_limite)  # O
+        celda_plazo = ws.cell(row=fila, column=15, value=seguimiento.plazo if seguimiento else None)  # O
         celda_plazo.number_format = 'DD/MM/YYYY'
-        ws.cell(row=fila, column=16, value=tratamiento.impacto_residual)  # P
-        ws.cell(row=fila, column=17, value=tratamiento.probabilidad_residual)  # Q
-        ws.cell(row=fila, column=18, value=tratamiento.riesgo_residual)  # R
-        nivel_residual = tratamiento.nivel_de_riesgo_residual
+        ws.cell(row=fila, column=16, value=seguimiento.impacto_residual if seguimiento else None)  # P
+        ws.cell(row=fila, column=17, value=seguimiento.probabilidad_residual if seguimiento else None)  # Q
+        ws.cell(row=fila, column=18, value=seguimiento.riesgo_residual if seguimiento else None)  # R
+        nivel_residual = seguimiento.nivel_de_riesgo_residual if seguimiento else None
         ws.cell(row=fila, column=19, value=nivel_residual.value if nivel_residual else '')  # S
         ws.cell(row=fila, column=20, value=tratamiento.evidencias_esperadas)  # T
-        celda_seguimiento = ws.cell(row=fila, column=21, value=tratamiento.fecha_cierre)  # U
+        celda_seguimiento = ws.cell(row=fila, column=21, value=seguimiento.fecha_cierre if seguimiento else None)  # U
         celda_seguimiento.number_format = 'DD/MM/YYYY'
 
 
@@ -104,7 +109,7 @@ def generar_matriz_riesgos_xlsx(niveles=None, estados=None):
     ws = wb[HOJA]
 
     queryset = Riesgo.objects.select_related('amenaza').prefetch_related(
-        'activos', 'controles', 'propietarios_riesgo', 'tratamientos'
+        'activos', 'controles', 'propietarios_riesgo', 'tratamientos__seguimientos'
     ).order_by('codigo')
 
     riesgos = list(queryset)

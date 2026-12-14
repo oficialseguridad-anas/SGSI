@@ -6,11 +6,12 @@ from rest_framework.permissions import DjangoModelPermissions, IsAuthenticated
 from apps.core.views import DescargaArchivoMixin
 
 from .excel_builder_matriz import generar_matriz_riesgos_xlsx
-from .models import ArchivoAdjuntoTratamiento, Amenaza, Riesgo, TratamientoRiesgo
+from .models import ArchivoAdjuntoTratamiento, Amenaza, Riesgo, SeguimientoTratamientoRiesgo, TratamientoRiesgo
 from .serializers import (
     AmenazaSerializer,
     ArchivoAdjuntoTratamientoSerializer,
     RiesgoSerializer,
+    SeguimientoTratamientoRiesgoSerializer,
     TratamientoRiesgoSerializer,
 )
 
@@ -25,7 +26,7 @@ class AmenazaViewSet(viewsets.ModelViewSet):
 
 class RiesgoViewSet(viewsets.ModelViewSet):
     queryset = Riesgo.objects.select_related('amenaza').prefetch_related(
-        'activos', 'tratamientos', 'controles', 'propietarios_riesgo'
+        'activos', 'tratamientos__seguimientos__archivos_adjuntos', 'controles', 'propietarios_riesgo'
     ).all()
     serializer_class = RiesgoSerializer
     permission_classes = [IsAuthenticated, DjangoModelPermissions]
@@ -48,16 +49,26 @@ class RiesgoViewSet(viewsets.ModelViewSet):
 
 class TratamientoRiesgoViewSet(viewsets.ModelViewSet):
     queryset = TratamientoRiesgo.objects.select_related('riesgo').prefetch_related(
-        'archivos_adjuntos', 'responsables'
+        'seguimientos__archivos_adjuntos', 'responsables'
     ).all()
     serializer_class = TratamientoRiesgoSerializer
     permission_classes = [IsAuthenticated, DjangoModelPermissions]
     filterset_fields = ['riesgo', 'opcion', 'responsables']
-    ordering_fields = ['fecha_limite']
+    ordering_fields = ['creado_en']
+
+
+class SeguimientoTratamientoRiesgoViewSet(viewsets.ModelViewSet):
+    queryset = SeguimientoTratamientoRiesgo.objects.select_related('tratamiento').prefetch_related(
+        'archivos_adjuntos'
+    ).all()
+    serializer_class = SeguimientoTratamientoRiesgoSerializer
+    permission_classes = [IsAuthenticated, DjangoModelPermissions]
+    filterset_fields = ['tratamiento']
+    ordering_fields = ['plazo']
 
 
 class ArchivoAdjuntoTratamientoViewSet(DescargaArchivoMixin, viewsets.ModelViewSet):
-    queryset = ArchivoAdjuntoTratamiento.objects.select_related('tratamiento').all()
+    queryset = ArchivoAdjuntoTratamiento.objects.select_related('seguimiento').all()
     serializer_class = ArchivoAdjuntoTratamientoSerializer
     permission_classes = [IsAuthenticated, DjangoModelPermissions]
-    filterset_fields = ['tratamiento']
+    filterset_fields = ['seguimiento']

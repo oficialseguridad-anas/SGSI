@@ -6,7 +6,16 @@ import { useAuth } from '../../../app/AuthContext';
 import { eliminarTratamiento, fetchTratamientos } from '../api';
 import { COLOR_NIVEL_RIESGO, NOMBRE_NIVEL_RIESGO, TEXTO_NIVEL_RIESGO } from '../nivelRiesgo';
 import type { Riesgo, TratamientoRiesgo } from '../types';
+import { GestionarSeguimientosTratamientoModal } from './GestionarSeguimientosTratamientoModal';
 import { TratamientoFormModal } from './TratamientoFormModal';
+
+const NOMBRE_FRECUENCIA: Record<TratamientoRiesgo['frecuencia'], string> = {
+  MENSUAL: 'Mensual',
+  TRIMESTRAL: 'Trimestral',
+  SEMESTRAL: 'Semestral',
+  ANUAL: 'Anual',
+  '': '—',
+};
 
 const NOMBRE_OPCION: Record<TratamientoRiesgo['opcion'], string> = {
   MITIGAR: 'Mitigar',
@@ -38,6 +47,8 @@ export function GestionarTratamientoModal({ open, riesgo, onClose }: Props) {
   const queryClient = useQueryClient();
   const [formAbierto, setFormAbierto] = useState(false);
   const [tratamientoEditando, setTratamientoEditando] = useState<TratamientoRiesgo | null>(null);
+  const [seguimientosAbierto, setSeguimientosAbierto] = useState(false);
+  const [tratamientoParaSeguimiento, setTratamientoParaSeguimiento] = useState<TratamientoRiesgo | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['tratamientos', riesgo?.id],
@@ -63,6 +74,11 @@ export function GestionarTratamientoModal({ open, riesgo, onClose }: Props) {
   function abrirEditar(tratamiento: TratamientoRiesgo) {
     setTratamientoEditando(tratamiento);
     setFormAbierto(true);
+  }
+
+  function abrirSeguimientos(tratamiento: TratamientoRiesgo) {
+    setTratamientoParaSeguimiento(tratamiento);
+    setSeguimientosAbierto(true);
   }
 
   const columns = [
@@ -103,16 +119,15 @@ export function GestionarTratamientoModal({ open, riesgo, onClose }: Props) {
           '—'
         ),
     },
-    { title: 'Fecha límite', dataIndex: 'fecha_limite', key: 'fecha_limite', width: 110 },
     {
-      title: 'Riesgo residual',
-      dataIndex: 'riesgo_residual',
-      key: 'riesgo_residual',
+      title: 'Frecuencia',
+      dataIndex: 'frecuencia',
+      key: 'frecuencia',
       width: 110,
-      render: (valor: number | null) => valor ?? '—',
+      render: (frecuencia: TratamientoRiesgo['frecuencia']) => NOMBRE_FRECUENCIA[frecuencia],
     },
     {
-      title: 'Nivel de riesgo residual',
+      title: 'Nivel residual (último)',
       dataIndex: 'nivel_de_riesgo_residual',
       key: 'nivel_de_riesgo_residual',
       width: 150,
@@ -124,6 +139,16 @@ export function GestionarTratamientoModal({ open, riesgo, onClose }: Props) {
         ) : (
           '—'
         ),
+    },
+    {
+      title: 'Seguimiento',
+      key: 'seguimiento',
+      width: 150,
+      render: (_: unknown, tratamiento: TratamientoRiesgo) => (
+        <Button size="small" onClick={() => abrirSeguimientos(tratamiento)}>
+          Gestionar ({tratamiento.seguimientos_count})
+        </Button>
+      ),
     },
     {
       title: 'Evidencias esperadas',
@@ -202,6 +227,11 @@ export function GestionarTratamientoModal({ open, riesgo, onClose }: Props) {
         riesgo={riesgo}
         tratamiento={tratamientoEditando}
         onClose={() => setFormAbierto(false)}
+      />
+      <GestionarSeguimientosTratamientoModal
+        open={seguimientosAbierto}
+        tratamiento={tratamientoParaSeguimiento}
+        onClose={() => setSeguimientosAbierto(false)}
       />
     </>
   );

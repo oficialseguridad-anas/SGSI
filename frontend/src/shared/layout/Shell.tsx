@@ -18,10 +18,11 @@ import {
   TeamOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { Avatar, Button, Dropdown, Layout, Menu, type MenuProps } from 'antd';
-import { useMemo, useState, type SyntheticEvent } from 'react';
+import { Avatar, Badge, Button, Dropdown, Layout, Menu, type MenuProps } from 'antd';
+import { useState, type SyntheticEvent } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
+import { usePendientesSeguimiento } from '../../features/dashboard/pendientes';
 import { BRAND, LOGO_SRC } from '../theme/brand';
 
 function ocultarSiFallaLogo(evento: SyntheticEvent<HTMLImageElement>) {
@@ -128,24 +129,48 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'seguridad', path: '/seguridad', label: 'Seguridad', icon: <SafetyOutlined /> },
 ];
 
+// Conteo de seguimientos pendientes (periodo actualmente exigido sin registrar) que se
+// muestra como insignia junto al ítem del menú correspondiente — mismo criterio que la
+// columna "Estado de seguimiento" de Indicadores, extendido a Objetivos.
+const PENDIENTES_POR_ITEM: Record<
+  string,
+  'pendientesIndicadores' | 'pendientesActividades' | 'pendientesTratamientos'
+> = {
+  indicadores: 'pendientesIndicadores',
+  objetivos: 'pendientesActividades',
+  riesgos: 'pendientesTratamientos',
+};
+
 export function Shell() {
   const { user, logout, hasPerm } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const { pendientesIndicadores, pendientesActividades, pendientesTratamientos } = usePendientesSeguimiento();
+  const conteosPendientes = { pendientesIndicadores, pendientesActividades, pendientesTratamientos };
 
-  const items = useMemo(() => {
-    function construir(navItems: NavItem[]): NonNullable<MenuProps['items']> {
-      return navItems
-        .filter((item) => (!item.perm || hasPerm(item.perm)) && (!item.adminOnly || user?.is_superuser))
-        .map((item) =>
-          item.children
-            ? { key: item.key, icon: item.icon, label: item.label, children: construir(item.children) }
-            : { key: item.key, icon: item.icon, label: <Link to={item.path!}>{item.label}</Link> },
-        );
-    }
-    return construir(NAV_ITEMS);
-  }, [user]);
+  function etiquetaConBadge(item: NavItem) {
+    const clave = PENDIENTES_POR_ITEM[item.key];
+    const cantidad = clave ? conteosPendientes[clave].length : 0;
+    return (
+      <Link to={item.path!} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        {item.label}
+        {cantidad > 0 && <Badge count={cantidad} size="small" style={{ marginLeft: 8 }} />}
+      </Link>
+    );
+  }
+
+  function construir(navItems: NavItem[]): NonNullable<MenuProps['items']> {
+    return navItems
+      .filter((item) => (!item.perm || hasPerm(item.perm)) && (!item.adminOnly || user?.is_superuser))
+      .map((item) =>
+        item.children
+          ? { key: item.key, icon: item.icon, label: item.label, children: construir(item.children) }
+          : { key: item.key, icon: item.icon, label: etiquetaConBadge(item) },
+      );
+  }
+
+  const items = construir(NAV_ITEMS);
 
   function encontrarSeleccionado(navItems: NavItem[], pathname: string): string | undefined {
     for (const item of navItems) {

@@ -11,12 +11,38 @@ export interface Amenaza {
 
 export type OpcionTratamiento = 'MITIGAR' | 'TRANSFERIR' | 'EVITAR' | 'ACEPTAR';
 export type EstadoTratamiento = 'PENDIENTE' | 'VENCIDO' | 'COMPLETADO';
+export type FrecuenciaTratamiento = 'MENSUAL' | 'TRIMESTRAL' | 'SEMESTRAL' | 'ANUAL' | '';
 
 export interface ArchivoAdjuntoTratamiento {
   id: number;
-  tratamiento: number;
+  seguimiento: number;
   archivo: string;
   subido_en: string;
+}
+
+export interface SeguimientoTratamientoRiesgo {
+  id: number;
+  tratamiento: number;
+  periodo: string;
+  plazo: string | null;
+  fecha_cierre: string | null;
+  notas: string;
+  probabilidad_residual: number | null;
+  impacto_residual: number | null;
+  riesgo_residual: number | null;
+  nivel_de_riesgo_residual: NivelDeRiesgo | null;
+  archivos_adjuntos: ArchivoAdjuntoTratamiento[];
+  estado: EstadoTratamiento;
+}
+
+export interface SeguimientoTratamientoRiesgoInput {
+  tratamiento: number;
+  periodo: string;
+  plazo: string | null;
+  fecha_cierre: string | null;
+  notas: string;
+  probabilidad_residual: number | null;
+  impacto_residual: number | null;
 }
 
 export interface TratamientoRiesgo {
@@ -27,16 +53,16 @@ export interface TratamientoRiesgo {
   recursos_necesarios: string;
   responsables: number[];
   responsables_nombres: string[];
-  fecha_limite: string | null;
-  fecha_cierre: string | null;
-  fecha_proximo_seguimiento: string | null;
   evidencias_esperadas: string;
+  frecuencia: FrecuenciaTratamiento;
   archivos_adjuntos: ArchivoAdjuntoTratamiento[];
   estado: EstadoTratamiento;
-  probabilidad_residual: number | null;
-  impacto_residual: number | null;
   riesgo_residual: number | null;
   nivel_de_riesgo_residual: NivelDeRiesgo | null;
+  seguimientos_count: number;
+  periodo_actual: string;
+  seguimiento_al_dia: boolean;
+  periodos_atrasados_adicionales: number;
 }
 
 export interface TratamientoRiesgoInput {
@@ -45,12 +71,8 @@ export interface TratamientoRiesgoInput {
   accion_mitigacion: string;
   recursos_necesarios: string;
   responsables: number[];
-  fecha_limite: string | null;
-  fecha_cierre: string | null;
-  fecha_proximo_seguimiento: string | null;
   evidencias_esperadas: string;
-  probabilidad_residual: number | null;
-  impacto_residual: number | null;
+  frecuencia: FrecuenciaTratamiento;
 }
 
 export interface Riesgo {

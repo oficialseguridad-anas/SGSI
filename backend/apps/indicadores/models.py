@@ -4,6 +4,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.core.models import TimeStampedModel
+from apps.core.periodicidad import calcular_periodo_actual, calcular_periodos_exigidos
 from apps.core.validators import validar_extension_archivo, validar_tamano_archivo
 
 
@@ -21,14 +22,6 @@ class Indicador(TimeStampedModel):
         TRIMESTRAL = 'TRIMESTRAL', 'Trimestral'
         SEMESTRAL = 'SEMESTRAL', 'Semestral'
         ANUAL = 'ANUAL', 'Anual'
-
-    # Duración de un periodo, en meses, según la frecuencia.
-    _DURACION_MESES = {
-        Frecuencia.MENSUAL: 1,
-        Frecuencia.TRIMESTRAL: 3,
-        Frecuencia.SEMESTRAL: 6,
-        Frecuencia.ANUAL: 12,
-    }
 
     codigo = models.CharField(max_length=10, unique=True, verbose_name='ID Indicador')
     tipo = models.CharField(max_length=25, choices=Tipo.choices, verbose_name='Tipo de indicador')
@@ -63,35 +56,14 @@ class Indicador(TimeStampedModel):
     def __str__(self):
         return f'{self.codigo} - {self.nombre}'
 
-    def _formatear_periodo(self, anio, mes):
-        """Da formato de periodo a un (año, mes), según la frecuencia.
-
-        Debe seguir exactamente el mismo formato que `construirPeriodo` en
-        frontend/src/features/indicadores/periodos.ts (ej. '2026-04', '2026-T3', '2026-S1', '2026').
-        """
-        if self.frecuencia == self.Frecuencia.MENSUAL:
-            return f'{anio}-{mes:02d}'
-        if self.frecuencia == self.Frecuencia.TRIMESTRAL:
-            return f'{anio}-T{(mes - 1) // 3 + 1}'
-        if self.frecuencia == self.Frecuencia.SEMESTRAL:
-            return f'{anio}-S{1 if mes <= 6 else 2}'
-        return str(anio)
-
     @property
     def periodo_actual(self):
         """Periodo cuya carga se exige a día de hoy, dando un mes de gracia tras completarse.
 
-        No es el periodo en curso (que ni siquiera ha terminado), sino el último periodo
-        completado cuyo plazo de gracia (1 mes después de terminar) ya venció. Mientras un
-        periodo recién completado esté dentro de su mes de gracia, sigue exigiéndose el
-        periodo anterior a ese.
+        Ver `apps.core.periodicidad.calcular_periodo_actual` para el detalle del criterio
+        (compartido con `ActividadObjetivo.periodo_actual` en objetivos).
         """
-        hoy = timezone.localdate()
-        duracion_meses = self._DURACION_MESES[self.frecuencia]
-        indice_mes_actual = hoy.year * 12 + (hoy.month - 1)
-        indice_objetivo = indice_mes_actual - duracion_meses - 1
-        anio_objetivo, mes_objetivo = divmod(indice_objetivo, 12)
-        return self._formatear_periodo(anio_objetivo, mes_objetivo + 1)
+        return calcular_periodo_actual(self.frecuencia)
 
     @property
     def seguimiento_periodo_actual(self):
@@ -106,6 +78,25 @@ class Indicador(TimeStampedModel):
     def seguimiento_al_dia(self):
         """True si ya existe un seguimiento cargado para el periodo actual, según la frecuencia."""
         return self.seguimiento_periodo_actual is not None
+
+    @property
+    def periodos_pendientes(self):
+        """Todos los periodos exigidos desde que existe el indicador hasta el periodo
+        actual (inclusive) que todavía no tienen seguimiento cargado, no solo el más
+        reciente. Sirve para detectar un backlog de varios periodos atrasados."""
+        periodos_exigidos = calcular_periodos_exigidos(self.frecuencia, self.creado_en.date())
+        periodos_registrados = set(self.seguimientos.values_list('periodo', flat=True))
+        return [p for p in periodos_exigidos if p not in periodos_registrados]
+
+    @property
+    def periodos_atrasados_adicionales(self):
+        """Cantidad de periodos atrasados además del periodo actual (que ya se muestra
+        aparte vía `seguimiento_al_dia`/`periodo_actual`) — un contador de backlog sin
+        enumerar cada periodo individualmente."""
+        total_pendientes = len(self.periodos_pendientes)
+        if not self.seguimiento_al_dia:
+            return max(total_pendientes - 1, 0)
+        return total_pendientes
 
     @property
     def cumplimiento_actual(self):

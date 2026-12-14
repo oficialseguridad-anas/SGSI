@@ -6,6 +6,8 @@ import type {
   AmenazaInput,
   Riesgo,
   RiesgoInput,
+  SeguimientoTratamientoRiesgo,
+  SeguimientoTratamientoRiesgoInput,
   TratamientoRiesgo,
   TratamientoRiesgoInput,
 } from './types';
@@ -60,9 +62,34 @@ export async function eliminarTratamiento(id: number) {
   await apiClient.delete(`/tratamientos-riesgo/${id}/`);
 }
 
-export async function subirArchivoTratamiento(tratamientoId: number, archivo: File) {
+export async function fetchSeguimientosTratamiento(tratamientoId: number) {
+  const { data } = await apiClient.get<{ results: SeguimientoTratamientoRiesgo[]; count: number }>(
+    '/seguimientos-tratamiento-riesgo/',
+    { params: { tratamiento: tratamientoId } },
+  );
+  return data;
+}
+
+export async function crearSeguimientoTratamiento(payload: SeguimientoTratamientoRiesgoInput) {
+  const { data } = await apiClient.post<SeguimientoTratamientoRiesgo>('/seguimientos-tratamiento-riesgo/', payload);
+  return data;
+}
+
+export async function actualizarSeguimientoTratamiento(id: number, payload: SeguimientoTratamientoRiesgoInput) {
+  const { data } = await apiClient.put<SeguimientoTratamientoRiesgo>(
+    `/seguimientos-tratamiento-riesgo/${id}/`,
+    payload,
+  );
+  return data;
+}
+
+export async function eliminarSeguimientoTratamiento(id: number) {
+  await apiClient.delete(`/seguimientos-tratamiento-riesgo/${id}/`);
+}
+
+export async function subirArchivoTratamiento(seguimientoId: number, archivo: File) {
   const formData = new FormData();
-  formData.append('tratamiento', String(tratamientoId));
+  formData.append('seguimiento', String(seguimientoId));
   formData.append('archivo', archivo);
   const { data } = await apiClient.post<ArchivoAdjuntoTratamiento>('/archivos-adjuntos-tratamiento/', formData);
   return data;

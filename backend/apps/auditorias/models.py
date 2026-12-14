@@ -105,14 +105,17 @@ class Hallazgo(TimeStampedModel):
 
     @property
     def estado(self):
-        """Se calcula solo, a partir del seguimiento más reciente: Abierta si todavía no
-        tiene ningún seguimiento; En proceso si el último seguimiento sigue en 'No
-        Implementado'; Cerrada si el último seguimiento ya tiene otra verificación de
-        eficacia (Eficaz / Parcialmente Eficaz / Ineficaz)."""
-        ultimo = self.seguimientos.order_by('-id').first()
-        if not ultimo:
+        """Se calcula solo, a partir de TODOS los seguimientos (no solo el más reciente):
+        Abierta si todavía no tiene ningún seguimiento; En proceso si queda al menos uno
+        sin gestionar (en 'No Implementado'); Cerrada solo cuando todos ya tienen otra
+        verificación de eficacia (Eficaz / Parcialmente Eficaz / Ineficaz)."""
+        seguimientos = list(self.seguimientos.all())
+        if not seguimientos:
             return self.Estado.ABIERTA
-        if ultimo.verificacion_eficacia == SeguimientoHallazgo.VerificacionEficacia.NO_IMPLEMENTADO:
+        if any(
+            s.verificacion_eficacia == SeguimientoHallazgo.VerificacionEficacia.NO_IMPLEMENTADO
+            for s in seguimientos
+        ):
             return self.Estado.EN_PROCESO
         return self.Estado.CERRADA
 

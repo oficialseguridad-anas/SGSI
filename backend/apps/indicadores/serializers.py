@@ -5,7 +5,9 @@ from .models import Indicador, SeguimientoIndicador
 
 class IndicadorSerializer(serializers.ModelSerializer):
     seguimientos_count = serializers.IntegerField(source='seguimientos.count', read_only=True)
+    periodo_actual = serializers.CharField(read_only=True)
     seguimiento_al_dia = serializers.BooleanField(read_only=True)
+    periodos_atrasados_adicionales = serializers.IntegerField(read_only=True)
     cumplimiento_actual = serializers.SerializerMethodField()
 
     class Meta:
@@ -13,8 +15,9 @@ class IndicadorSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'codigo', 'tipo', 'nombre', 'objetivo', 'unidad_medida', 'descripcion', 'formula',
             'frecuencia', 'responsable_medicion', 'correo_propietario', 'meta', 'fuente_datos',
-            'responsable_analisis', 'analisis', 'accion', 'seguimientos_count', 'seguimiento_al_dia',
-            'cumplimiento_actual', 'creado_en', 'actualizado_en',
+            'responsable_analisis', 'analisis', 'accion', 'seguimientos_count', 'periodo_actual',
+            'seguimiento_al_dia', 'periodos_atrasados_adicionales', 'cumplimiento_actual',
+            'creado_en', 'actualizado_en',
         ]
         read_only_fields = ['id', 'creado_en', 'actualizado_en']
 
