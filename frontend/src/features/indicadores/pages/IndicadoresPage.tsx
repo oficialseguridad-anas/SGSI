@@ -1,10 +1,11 @@
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Empty, Input, Popconfirm, Space, Table, Tag, Typography, message } from 'antd';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { ErrorCarga } from '../../../shared/components/ErrorCarga';
 import { normalizarTexto } from '../../../shared/utils/normalizarTexto';
+import { DescargarMatrizIndicadoresModal } from '../components/DescargarMatrizIndicadoresModal';
 import { GestionarSeguimientoModal } from '../components/GestionarSeguimientoModal';
 import { IndicadorFormModal } from '../components/IndicadorFormModal';
 import { eliminarIndicador, fetchIndicadores } from '../api';
@@ -40,6 +41,7 @@ export function IndicadoresPage() {
   const [indicadorEditando, setIndicadorEditando] = useState<Indicador | null>(null);
   const [seguimientoModalAbierto, setSeguimientoModalAbierto] = useState(false);
   const [indicadorParaSeguimiento, setIndicadorParaSeguimiento] = useState<Indicador | null>(null);
+  const [descargarAbierto, setDescargarAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
 
   const indicadores = data?.results ?? [];
@@ -230,11 +232,16 @@ export function IndicadoresPage() {
     <Card
       title="Indicadores del SGSI"
       extra={
-        hasPerm('indicadores.add_indicador') && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>
-            Nuevo indicador
+        <Space>
+          <Button icon={<DownloadOutlined />} onClick={() => setDescargarAbierto(true)}>
+            Descargar Excel
           </Button>
-        )
+          {hasPerm('indicadores.add_indicador') && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>
+              Nuevo indicador
+            </Button>
+          )}
+        </Space>
       }
     >
       <ErrorCarga visible={isError} entidad="los indicadores" />
@@ -270,6 +277,7 @@ export function IndicadoresPage() {
         indicador={indicadorParaSeguimiento}
         onClose={() => setSeguimientoModalAbierto(false)}
       />
+      <DescargarMatrizIndicadoresModal open={descargarAbierto} onClose={() => setDescargarAbierto(false)} />
     </Card>
   );
 }

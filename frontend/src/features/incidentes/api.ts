@@ -33,6 +33,16 @@ export async function eliminarArchivoIncidente(id: number) {
   await apiClient.delete(`/archivos-adjuntos-incidente/${id}/`);
 }
 
-export async function descargarMatrizIncidentes() {
-  await descargarArchivo('/incidentes/matriz-xlsx/', 'MT-860-09_Matriz_de_incidentes.xlsx');
+export interface FiltrosMatrizIncidentes {
+  tipos?: string[];
+}
+
+export async function descargarMatrizIncidentes(filtros: FiltrosMatrizIncidentes = {}) {
+  const params = new URLSearchParams();
+  filtros.tipos?.forEach((tipo) => params.append('tipo', tipo));
+  const query = params.toString();
+  await descargarArchivo(
+    `/incidentes/matriz-xlsx/${query ? `?${query}` : ''}`,
+    'MT-860-09_Matriz_de_incidentes.xlsx',
+  );
 }

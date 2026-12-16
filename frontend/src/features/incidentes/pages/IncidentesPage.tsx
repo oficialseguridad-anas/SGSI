@@ -5,7 +5,8 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { ErrorCarga } from '../../../shared/components/ErrorCarga';
 import { normalizarTexto } from '../../../shared/utils/normalizarTexto';
-import { descargarMatrizIncidentes, eliminarIncidente, fetchIncidentes } from '../api';
+import { eliminarIncidente, fetchIncidentes } from '../api';
+import { DescargarMatrizIncidentesModal } from '../components/DescargarMatrizIncidentesModal';
 import { IncidenteFormModal } from '../components/IncidenteFormModal';
 import { PrevisualizarSoportesIncidenteModal } from '../components/PrevisualizarSoportesIncidenteModal';
 import { COLOR_TIPO_INCIDENTE, NOMBRE_TIPO_INCIDENTE } from '../tipoIncidente';
@@ -31,6 +32,7 @@ export function IncidentesPage() {
   const [incidenteEditando, setIncidenteEditando] = useState<Incidente | null>(null);
   const [previsualizarAbierto, setPrevisualizarAbierto] = useState(false);
   const [incidenteParaPrevisualizar, setIncidenteParaPrevisualizar] = useState<Incidente | null>(null);
+  const [descargarAbierto, setDescargarAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
 
   const incidentes = data?.results ?? [];
@@ -58,11 +60,6 @@ export function IncidentesPage() {
       queryClient.invalidateQueries({ queryKey: ['incidentes'] });
     },
     onError: () => message.error('No se pudo eliminar el registro.'),
-  });
-
-  const descargarMutation = useMutation({
-    mutationFn: descargarMatrizIncidentes,
-    onError: () => message.error('No se pudo descargar la matriz de incidentes.'),
   });
 
   function abrirCrear() {
@@ -163,11 +160,7 @@ export function IncidentesPage() {
       title="Matriz de incidentes y eventos de seguridad de la información"
       extra={
         <Space>
-          <Button
-            icon={<DownloadOutlined />}
-            loading={descargarMutation.isPending}
-            onClick={() => descargarMutation.mutate()}
-          >
+          <Button icon={<DownloadOutlined />} onClick={() => setDescargarAbierto(true)}>
             Descargar Excel
           </Button>
           {hasPerm('incidentes.add_incidente') && (
@@ -210,6 +203,7 @@ export function IncidentesPage() {
         archivos={incidenteParaPrevisualizar?.archivos_adjuntos ?? []}
         onClose={() => setPrevisualizarAbierto(false)}
       />
+      <DescargarMatrizIncidentesModal open={descargarAbierto} onClose={() => setDescargarAbierto(false)} />
     </Card>
   );
 }

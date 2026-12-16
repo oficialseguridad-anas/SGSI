@@ -67,11 +67,20 @@ class Indicador(TimeStampedModel):
 
     @property
     def seguimiento_periodo_actual(self):
-        """El seguimiento cargado para el periodo actualmente exigido, o None si falta."""
+        """El seguimiento cargado para el periodo actualmente exigido, o None si falta.
+
+        Si no hay ningún periodo pendiente (ver `periodos_pendientes` — por ejemplo,
+        porque el indicador se creó después de que ese periodo ya hubiera vencido, o
+        porque ya se cargó un seguimiento adelantado de un periodo posterior), se toma
+        como vigente el seguimiento más reciente en su lugar: no tiene sentido seguir
+        pidiendo un periodo que no se debe, ni ignorar una medición ya hecha por
+        adelantado solo porque todavía no coincide exactamente con el periodo actual."""
         periodo_actual = self.periodo_actual
         for seguimiento in self.seguimientos.all():
             if seguimiento.periodo == periodo_actual:
                 return seguimiento
+        if not self.periodos_pendientes:
+            return max(self.seguimientos.all(), key=lambda s: s.id, default=None)
         return None
 
     @property

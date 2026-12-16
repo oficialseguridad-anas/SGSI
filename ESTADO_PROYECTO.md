@@ -2489,9 +2489,80 @@ se hizo con Objetivos en la sección 10.
 - **Frontend**: `descargarMatrizIncidentes()` en
   `frontend/src/features/incidentes/api.ts` (reutiliza el helper compartido
   `shared/api/descargarArchivo.ts`, igual que Riesgos); botón "Descargar Excel" en
-  `IncidentesPage.tsx` junto a "Nuevo registro" (sin modal de filtros, a diferencia
-  de Riesgos, porque no se pidió filtrar por tipo desde la UI — el parámetro `tipo`
-  del endpoint queda disponible para un filtro futuro si se pide).
+  `IncidentesPage.tsx` junto a "Nuevo registro".
 - Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src/features/incidentes`
   solo muestra el mismo warning preexistente de `exhaustive-deps` en
   `IncidentesPage.tsx` (ya existía antes de este cambio, no introducido por él).
+- **Actualización 2026-12-15, a pedido del usuario**: se agregó
+  `DescargarMatrizIncidentesModal.tsx` (mismo patrón que
+  `DescargarMatrizRiesgosModal.tsx`) con un `Select` multi-selección de **Tipo**
+  (Evento/Incidente) — sin elegir nada, descarga todo. El endpoint ya soportaba
+  `?tipo=` desde el principio, así que no hubo cambios de backend. El botón
+  "Descargar Excel" de `IncidentesPage.tsx` ahora abre este modal en vez de
+  descargar directo.
+
+## 14. Indicadores: botón "Descargar Excel" con la plantilla oficial MT-440-16 (2026-12-15, a pedido del usuario)
+
+- Mismo patrón que Riesgos/Incidentes (rellenar la plantilla institucional real con
+  openpyxl, no generar el .xlsx desde cero).
+- **Backend**:
+  - Se copió `MT-440-16-Matriz de Indicadores del SGSI V 1.0.xlsx` (raíz del repo) a
+    `backend/apps/indicadores/excel_templates/`.
+  - Nuevo `backend/apps/indicadores/excel_builder_matriz.py`: hoja
+    `'Matriz de Indicadores SGSI'`, `FILA_INICIO = 8`, `FILAS_PREARMADAS = 11` (filas
+    8 a 18, sin merges propios por fila a diferencia de Riesgos/Incidentes). Por cada
+    `Indicador` escribe B=`codigo`, C=`get_tipo_display()`, D=`nombre`, E=`objetivo`,
+    F=`unidad_medida`, G=`descripcion`, H=`formula`, I=`get_frecuencia_display()`,
+    J=`responsable_medicion`, K=`meta`, L=`fuente_datos`, M=`responsable_analisis`,
+    N=`analisis`, O=`accion`. Si hay más de 11 indicadores, clona estilo de la fila
+    18 para las filas adicionales. Admite filtrar por `tipo` y/o `frecuencia`
+    (querystring repetida), ambos opcionales.
+  - Nueva acción `@action(detail=False, methods=['get'], url_path='matriz-xlsx')` en
+    `IndicadorViewSet`, expuesta en `/api/v1/indicadores/matriz-xlsx/`, mismos
+    permisos del ViewSet. `Content-Disposition: attachment;
+    filename="MT-440-16_Matriz_de_indicadores.xlsx"`.
+  - Verificado generando el archivo real contra los 11 indicadores existentes en
+    producción (encajan exactamente en las 11 filas prearmadas, sin filas extra) y
+    probado el endpoint en caliente con `curl` + JWT tras reiniciar
+    `waitress-serve.exe` (HTTP 200; filtro `?tipo=EFICACIA` devolvió correctamente
+    solo los 6 indicadores de ese tipo).
+- **Frontend**: `descargarMatrizIndicadores(filtros)` en
+  `frontend/src/features/indicadores/api.ts` (reutiliza `shared/api/
+  descargarArchivo.ts`); nuevo `DescargarMatrizIndicadoresModal.tsx` con `Select`
+  multi-selección de **Tipo de indicador** y **Frecuencia** (ambos opcionales, igual
+  criterio que Riesgos); botón "Descargar Excel" en `IndicadoresPage.tsx` junto a
+  "Nuevo indicador".
+- Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src/features/indicadores`
+  solo muestra el mismo warning preexistente de `exhaustive-deps` en
+  `IndicadoresPage.tsx` (ya existía antes de este cambio, no introducido por él).
+
+## 15. Bug: "Seguimiento pendiente" no se quitaba al cargar un seguimiento adelantado (2026-12-16, reportado por el usuario)
+
+- El usuario cargó el seguimiento 2026 del indicador C1 (frecuencia Anual) y la
+  columna "Estado de seguimiento" seguía mostrando "Seguimiento pendiente" (y
+  "Cumplimiento" seguía en "—") a pesar de tener datos reales cargados.
+- **Causa raíz**: `calcular_periodo_actual('ANUAL')` para "hoy" = 2026-12-16 da
+  `'2025'` (el periodo "2026" todavía no termina, así que ni siquiera entra en su mes
+  de gracia hasta después de cerrar el año — no es exigible todavía). El indicador
+  C1 se creó en agosto de 2026, así que el periodo `'2025'` nunca aplicó para él
+  (`periodos_pendientes` ya daba `[]`, correctamente, nada se debía). Pero
+  `seguimiento_periodo_actual`/`seguimiento_al_dia` solo buscaban una coincidencia
+  **exacta** con `periodo_actual` ('2025'), y el único seguimiento cargado era
+  '2026' (adelantado) — no había match, entonces seguía marcando "pendiente" pese a
+  no deber nada.
+- **Fix** (aplicado igual en los 3 módulos que comparten este patrón —
+  `apps/indicadores/models.py: Indicador`, `apps/objetivos/models.py:
+  ActividadObjetivo`, `apps/riesgos/models.py: TratamientoRiesgo`):
+  `seguimiento_periodo_actual` ahora, si no encuentra coincidencia exacta pero
+  `periodos_pendientes` está vacío (nada atrasado), toma el seguimiento más
+  reciente como vigente en su lugar (en Riesgos se reutilizó la propiedad ya
+  existente `ultimo_seguimiento`). Si no hay ningún seguimiento todavía, sigue
+  mostrando "pendiente" igual que antes (no cambia el comportamiento de un
+  indicador/actividad/tratamiento recién creado sin nada cargado).
+- Verificado contra los 3 módulos con datos reales de producción: C1 pasó a
+  `seguimiento_al_dia=True` / `cumplimiento_actual='POR_DEBAJO'` (el valor real
+  cargado); los demás indicadores sin ningún seguimiento (A2, A3, A4, C2, D1, D2,
+  E1, E2) siguen correctamente en `False` (nada cambia para ellos); todas las
+  actividades de Objetivos y tratamientos de Riesgos con al menos un seguimiento
+  pasaron a `al_dia=True` (todas tenían `periodos_pendientes=[]`, mismo patrón del
+  bug). Backend reiniciado.
