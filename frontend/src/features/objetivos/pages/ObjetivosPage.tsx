@@ -1,10 +1,11 @@
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Empty, Input, Popconfirm, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { ErrorCarga } from '../../../shared/components/ErrorCarga';
 import { normalizarTexto } from '../../../shared/utils/normalizarTexto';
+import { DescargarFichaObjetivosModal } from '../components/DescargarFichaObjetivosModal';
 import { GestionarActividadesModal } from '../components/GestionarActividadesModal';
 import { ObjetivoFormModal } from '../components/ObjetivoFormModal';
 import { eliminarObjetivo, fetchObjetivos } from '../api';
@@ -18,6 +19,7 @@ export function ObjetivosPage() {
   const [objetivoEditando, setObjetivoEditando] = useState<Objetivo | null>(null);
   const [actividadesModalAbierto, setActividadesModalAbierto] = useState(false);
   const [objetivoParaActividades, setObjetivoParaActividades] = useState<Objetivo | null>(null);
+  const [descargarAbierto, setDescargarAbierto] = useState(false);
   const [busqueda, setBusqueda] = useState('');
 
   const objetivos = data?.results ?? [];
@@ -190,11 +192,16 @@ export function ObjetivosPage() {
     <Card
       title="Objetivos del SGSI"
       extra={
-        hasPerm('objetivos.add_objetivo') && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>
-            Nuevo objetivo
+        <Space>
+          <Button icon={<DownloadOutlined />} onClick={() => setDescargarAbierto(true)}>
+            Descargar Excel
           </Button>
-        )
+          {hasPerm('objetivos.add_objetivo') && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={abrirCrear}>
+              Nuevo objetivo
+            </Button>
+          )}
+        </Space>
       }
     >
       <ErrorCarga visible={isError} entidad="los objetivos" />
@@ -229,6 +236,11 @@ export function ObjetivosPage() {
         open={actividadesModalAbierto}
         objetivo={objetivoParaActividades}
         onClose={() => setActividadesModalAbierto(false)}
+      />
+      <DescargarFichaObjetivosModal
+        open={descargarAbierto}
+        objetivos={objetivos}
+        onClose={() => setDescargarAbierto(false)}
       />
     </Card>
   );

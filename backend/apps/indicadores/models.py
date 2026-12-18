@@ -183,14 +183,45 @@ class SeguimientoIndicador(TimeStampedModel):
         return f'{self.indicador.codigo} - {self.periodo}'
 
     @property
+    def seguimiento_periodo_anterior(self):
+        """El seguimiento más reciente del mismo indicador anterior a este periodo (o
+        None si no hay ninguno), usado para evaluar metas de tendencia. Como todos los
+        formatos de periodo ('2026', '2026-S1', '2026-T3', '2026-04' — ver
+        `apps.core.periodicidad.formatear_periodo`) tienen el año como prefijo de igual
+        longitud, comparar los strings de periodo ya da el orden cronológico correcto."""
+        anteriores = [
+            s for s in self.indicador.seguimientos.all()
+            if s.pk != self.pk and s.resultado is not None and s.periodo < self.periodo
+        ]
+        return max(anteriores, key=lambda s: s.periodo, default=None)
+
+    @property
     def estado_cumplimiento(self):
         """Compara `resultado` contra la meta numérica del indicador.
 
-        None si falta el resultado o la meta no es numérica (ej. 'Tendencia ?').
+        Si la meta no es numérica (ej. 'Tendencia ↓ (disminución respecto al año
+        anterior)'), se evalúa como tendencia: un resultado de 0 siempre cumple (no
+        existe un valor más bajo posible), y si no es 0 se compara contra el periodo
+        anterior — si bajó, cumple; si subió o se mantuvo igual, no. Sin un periodo
+        anterior con el que comparar (y resultado distinto de 0), no hay forma de
+        evaluar la tendencia todavía.
         """
-        meta = self.indicador.meta_numerica
-        if self.resultado is None or meta is None:
+        if self.resultado is None:
             return None
+        meta = self.indicador.meta_numerica
+        if meta is None:
+            meta_texto = (self.indicador.meta or '').lower()
+            es_tendencia_a_la_baja = '↓' in meta_texto or 'disminu' in meta_texto
+            if not es_tendencia_a_la_baja:
+                return None
+            if self.resultado == 0:
+                return self.EstadoCumplimiento.CUMPLE
+            anterior = self.seguimiento_periodo_anterior
+            if anterior is None:
+                return None
+            if self.resultado < anterior.resultado:
+                return self.EstadoCumplimiento.CUMPLE
+            return self.EstadoCumplimiento.POR_DEBAJO
         if self.resultado == meta:
             return self.EstadoCumplimiento.CUMPLE
         if self.resultado > meta:

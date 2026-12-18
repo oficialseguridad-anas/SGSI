@@ -1,4 +1,5 @@
 import { apiClient } from '../../shared/api/client';
+import { descargarArchivo } from '../../shared/api/descargarArchivo';
 import type {
   ActividadObjetivo,
   ActividadObjetivoInput,
@@ -92,4 +93,20 @@ export async function subirArchivoActividad(seguimientoId: number, archivo: File
 
 export async function eliminarArchivoActividad(id: number) {
   await apiClient.delete(`/archivos-adjuntos-actividad/${id}/`);
+}
+
+export interface FiltrosFichaObjetivos {
+  objetivos?: number[];
+  anio?: number;
+}
+
+export async function descargarFichaObjetivos(filtros: FiltrosFichaObjetivos = {}) {
+  const params = new URLSearchParams();
+  filtros.objetivos?.forEach((id) => params.append('objetivo', String(id)));
+  if (filtros.anio) params.set('anio', String(filtros.anio));
+  const query = params.toString();
+  await descargarArchivo(
+    `/objetivos/ficha-xlsx/${query ? `?${query}` : ''}`,
+    'FO-860-16_Ficha_tecnica_objetivos.xlsx',
+  );
 }

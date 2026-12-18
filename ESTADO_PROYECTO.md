@@ -2566,3 +2566,124 @@ se hizo con Objetivos en la sección 10.
   actividades de Objetivos y tratamientos de Riesgos con al menos un seguimiento
   pasaron a `al_dia=True` (todas tenían `periodos_pendientes=[]`, mismo patrón del
   bug). Backend reiniciado.
+
+## 16. Bug: indicador con meta de "tendencia" (no numérica) no mostraba Cumplimiento aunque el resultado fuera 0 (2026-12-17, reportado por el usuario)
+
+- El indicador E2 ("Uso seguro activos tecnológicos") tiene meta
+  `'Tendencia ↓ (disminución respecto al año anterior)'` — sin ningún número — y el
+  usuario cargó el seguimiento 2026 con resultado `0` (sin casos de mal uso). La
+  columna "Cumplimiento" seguía mostrando "—" en vez de "Cumple".
+- **Causa raíz**: `SeguimientoIndicador.estado_cumplimiento`
+  (`apps/indicadores/models.py`) solo comparaba el resultado contra
+  `Indicador.meta_numerica`, que extrae un número de la meta con una regex; como la
+  meta de E2 no tiene ningún dígito, `meta_numerica` da `None` y la comparación
+  nunca se hacía, cualquiera fuera el resultado.
+- **Fix**: cuando la meta no es numérica pero describe una tendencia a la baja
+  (contiene `↓` o "disminu..."), un resultado de `0` ahora se evalúa como `CUMPLE`
+  directamente — no existe un valor más bajo posible, así que la meta de
+  "disminución" ya está satisfecha sin necesitar comparar contra el periodo
+  anterior. Para cualquier otro caso no numérico (resultado > 0 sin punto de
+  comparación, o meta de tendencia al alza `↑`) se mantiene en `None` ("—"), igual
+  que antes — no hay suficiente información para decidir.
+- Verificado: `python manage.py check` limpio; `E2.cumplimiento_actual` pasó de
+  `None` a `'CUMPLE'` con el seguimiento real cargado (resultado 0.0). Es el único
+  indicador en producción con meta no numérica, así que el resto del comportamiento
+  no cambia. Backend reiniciado.
+- **Seguimiento (mismo día, a pedido del usuario)**: "cuando coloque la medición del
+  siguiente año, sí debe compararla con este [el actual]". Se agregó
+  `SeguimientoIndicador.seguimiento_periodo_anterior` (busca, entre los demás
+  seguimientos del mismo indicador, el de periodo inmediatamente anterior con
+  resultado cargado — comparando los strings de periodo directamente, ya que todos
+  los formatos de `formatear_periodo` tienen el año como prefijo de igual longitud,
+  así que el orden alfabético ya es el orden cronológico). `estado_cumplimiento`
+  ahora, para metas de tendencia a la baja con resultado distinto de 0, compara
+  contra ese periodo anterior: si bajó → Cumple; si subió o se mantuvo igual → Por
+  debajo; si no hay periodo anterior con resultado cargado, sigue en "—" (no hay con
+  qué comparar todavía). El caso resultado=0 sigue siendo Cumple siempre (no existe
+  piso más bajo), sin importar el periodo anterior.
+- Verificado con datos simulados en shell contra el indicador E2 real: periodo
+  siguiente con resultado mayor al anterior (ej. subir de 0 a 2) → `POR_DEBAJO`;
+  resultado en 0 otra vez → `CUMPLE`. Backend reiniciado.
+
+## 17. Objetivos: botón "Descargar Excel" con la plantilla oficial FO-860-16 (2026-12-18, a pedido del usuario)
+
+- A diferencia de las matrices planas de Riesgos/Incidentes/Indicadores (muchas filas
+  iguales en una sola hoja), la plantilla oficial
+  `FO-860-16 FICHA TECNICA DE PLANIFICACION DE OBJETIVOS DEL SGSI.xlsx` trae **una
+  hoja completa por objetivo** ("Objetivo 1".."Objetivo 5"), cada una con su propia
+  cantidad de filas de actividades pre-armadas (6, 8, 5, 4 y 4 respectivamente — ya
+  coincidían casi exacto con la cantidad real de actividades de cada uno de los 5
+  objetivos existentes en producción: 5, 8, 4, 4 y 3).
+- **Backend**: nuevo `backend/apps/objetivos/excel_builder_ficha.py` +
+  `backend/apps/objetivos/excel_templates/FO-860-16 ...xlsx` (copia de la plantilla).
+  `generar_ficha_objetivos_xlsx(objetivos_ids=None)`: por cada `Objetivo` (filtrado
+  opcionalmente por id), llena la sección 1 (Objetivo, Componente de la política,
+  Procesos asociados, Responsables de seguimiento, Indicador de desempeño, Meta del
+  indicador) y la tabla de actividades de la sección 2 (actividad, responsables,
+  recursos, periodicidad vía `get_periodo_display()`, estado de ejecución — este
+  último resuelto a mano contra `ActividadObjetivo.EstadoEjecucion(...).label` porque
+  `estado_ejecucion` es una `@property` calculada, no un campo con choices, así que
+  Django no le genera un `get_FOO_display()`).
+  - **Actualización (mismo día)**: el bloque trimestral "PERIODO" (Actividades
+    realizadas/planificadas/% de avance) sí se calcula ahora — el usuario pidió
+    reconsiderarlo tras la primera versión, que lo dejaba en blanco. Se le presentaron
+    3 opciones de diseño (snapshot al trimestre actual / año completo con reparto fijo
+    por periodicidad / año completo con conteo exacto por ocurrencia) y eligió la del
+    medio. `generar_ficha_objetivos_xlsx(objetivos_ids=None, anio=None)` ahora recibe
+    también un año (por defecto el actual) y, por cada objetivo, calcula para cada uno
+    de los 4 trimestres de ese año: `planificadas` = cuántas de sus actividades le
+    correspondían ese trimestre según `TRIMESTRES_POR_PERIODICIDAD` (Mensual y
+    Trimestral: los 4 trimestres; Semestral: solo los de cierre de cada semestre, Q2 y
+    Q4; Anual o sin periodicidad: solo Q4); `realizadas` = cuántas de esas ya tienen,
+    para ese trimestre, al menos un seguimiento completado (con soporte cargado). La
+    fila "Meta" del bloque se sigue dejando sin tocar (sin valor de respaldo, llenado
+    manual).
+    - Una actividad creada después de que un trimestre ya cerró no se le exige ese
+      trimestre (mismo criterio que `periodos_pendientes`) — **salvo que de todas
+      formas ya tenga un seguimiento cargado para ese trimestre** (dato retroactivo o
+      adelantado): en ese caso sí cuenta. Se detectó este caso con datos reales (las
+      24 actividades de producción se crearon el 2026-08-26, después del cierre del
+      Q2 2026, pero varias ya tenían un seguimiento completado de periodo '2026-S1',
+      que cae en Q2) — sin este ajuste, esos seguimientos reales quedaban invisibles
+      en el reporte. Es el mismo tipo de corrección que la de la sección 15
+      (`seguimiento_periodo_actual`): no ignorar una medición ya hecha solo porque el
+      registro en el sistema es más nuevo que el periodo que describe.
+    - Mapeo de columnas: trimestre 1→columna B, 2→D, 3→F, 4→H (las mismas que ya
+      trae la plantilla, escribiendo siempre en la celda superior-izquierda de cada
+      combinado). Los encabezados de cada columna también se actualizan con el año
+      elegido (ej. "Segundo trimestre 2026") en vez de quedar fijos en "2025".
+    - Nuevo parámetro de query `?anio=<año>` en el endpoint; nuevo selector "Año del
+      avance trimestral" (`InputNumber`, por defecto el año actual) en
+      `DescargarFichaObjetivosModal.tsx`.
+  - Si un objetivo tiene más actividades que filas pre-armadas en su hoja, **no se
+    insertan filas nuevas**: se probó con `ws.insert_rows()` (openpyxl 3.1.5) y NO
+    reubica los merges existentes, lo que desalinearía toda la plantilla. En su
+    lugar, las actividades sobrantes se concatenan (con salto de línea) dentro de la
+    última fila disponible.
+  - Si hay más objetivos que hojas de plantilla (más de 5), se clona la última hoja
+    con `wb.copy_worksheet()` (que sí preserva los merges correctamente) para cada
+    objetivo adicional. Si hay menos de 5, se eliminan las hojas sobrantes.
+  - Nuevo endpoint `GET /objetivos/ficha-xlsx/?objetivo=<id>&objetivo=<id>...` (sin
+    ningún `objetivo`, exporta todos).
+- **Frontend**: `descargarFichaObjetivos(filtros)` en
+  `frontend/src/features/objetivos/api.ts`; nuevo `DescargarFichaObjetivosModal.tsx`
+  con un `Select` multi-selección de **Objetivos** (vacío = todos) y un `InputNumber`
+  de **Año** (para el avance trimestral); botón "Descargar Excel" en
+  `ObjetivosPage.tsx` junto a "Nuevo objetivo".
+- Verificado: `python manage.py check` limpio; probado el generador directamente en
+  shell contra los 5 objetivos reales (cada hoja quedó con los datos correctos y
+  ninguna activó el caso de "actividades sobrantes", ya que todas calzan en su hoja);
+  simulado también con datos sintéticos el caso de más objetivos que hojas (7 objetivos
+  → clona 2 hojas nuevas "Objetivo 6"/"Objetivo 7" sin tocar el diccionario global de
+  estructura) y el de filtro parcial. Verificado el cálculo trimestral contra los
+  datos reales: antes del ajuste de "seguimiento retroactivo" los 2026-S1 completados
+  no se contaban (porque las actividades se crearon después de que cerró ese
+  trimestre); después del ajuste sí — confirmado trimestre por trimestre contra cada
+  actividad real (`_anio_trimestre_de_periodo` mapeado a mano por actividad y
+  comparado con el resultado del generador). Probado el endpoint real con `curl` +
+  JWT, sin filtro (devuelve las 5 hojas), con `?objetivo=1&objetivo=3` (devuelve solo
+  esas 2) y con `?anio=2026` (bloque trimestral correcto). `npx tsc --noEmit -p .`
+  limpio; `npx oxlint src/features/objetivos` solo muestra el mismo warning
+  preexistente de `exhaustive-deps` en `ObjetivosPage.tsx` (ya existía antes de este
+  cambio). Backend
+  reiniciado.
