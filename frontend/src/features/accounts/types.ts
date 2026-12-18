@@ -4,6 +4,7 @@ export interface Empleado {
   cargo: string;
   correo: string;
   activo: boolean;
+  fecha_inactivo: string | null;
   tiene_usuario: boolean;
   creado_en: string;
   actualizado_en: string;
@@ -14,6 +15,7 @@ export interface EmpleadoInput {
   cargo: string;
   correo: string;
   activo: boolean;
+  fecha_inactivo?: string | null;
 }
 
 export interface ResumenImportacionEmpleados {

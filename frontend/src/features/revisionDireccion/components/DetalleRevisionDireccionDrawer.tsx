@@ -15,6 +15,7 @@ import {
   Space,
   Table,
   Tag,
+  theme,
   Typography,
   message,
 } from 'antd';
@@ -23,6 +24,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { BRAND } from '../../../shared/theme/brand';
 import { fetchEmpleados } from '../../accounts/api';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import {
   actualizarCompromiso,
   actualizarRevisionDireccion,
@@ -54,11 +56,12 @@ const COLOR_ESTADO_COMPROMISO: Record<string, string> = {
  * viene justo debajo — así quien diligencia el acta no tiene que ir módulo por módulo
  * a buscar los datos que la cláusula 9.3.2 le pide resumir. */
 function CajaResumen({ children }: { children: React.ReactNode }) {
+  const { token } = theme.useToken();
   return (
     <div
       style={{
-        background: '#fafafa',
-        border: '1px solid #e1e0d9',
+        background: token.colorFillTertiary,
+        border: `1px solid ${token.colorBorderSecondary}`,
         borderRadius: 6,
         padding: '8px 12px',
         marginBottom: 10,
@@ -195,10 +198,10 @@ export function DetalleRevisionDireccionDrawer({ revisionId, onClose }: Props) {
     });
   }
 
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results, [
+    revision?.preside,
+    ...(revision?.asistentes ?? []),
+  ]);
   const soloLectura = Boolean(revision?.finalizada) && !esAdministrador;
   const puedeEditarActa = hasPerm('revisiones.change_revisiondireccion') && !soloLectura;
   const resumen = revision?.resumen_datos;

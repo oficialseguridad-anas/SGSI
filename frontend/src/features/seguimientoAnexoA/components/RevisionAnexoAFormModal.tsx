@@ -3,6 +3,7 @@ import { DatePicker, Form, Input, Modal, Select, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { fetchEmpleados } from '../../accounts/api';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import type { ApiRevisionAnexoA } from '../api';
 import type { RevisionAnexoA, RevisionAnexoAInput } from '../types';
 
@@ -53,10 +54,7 @@ export function RevisionAnexoAFormModal({ open, revision, onClose, api, responsa
     onError: () => message.error('No se pudo guardar la revisión. Revisa los datos e intenta de nuevo.'),
   });
 
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results, [revision?.revisor, revision?.responsable]);
 
   return (
     <Modal

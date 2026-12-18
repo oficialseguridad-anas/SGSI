@@ -1,6 +1,6 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Modal, Select, message } from 'antd';
+import { Button, Modal, Select, Typography, message } from 'antd';
 import { useState } from 'react';
 import { descargarMatrizIncidentes } from '../api';
 import { NOMBRE_TIPO_INCIDENTE } from '../tipoIncidente';
@@ -49,9 +49,9 @@ export function DescargarMatrizIncidentesModal({ open, onClose }: Props) {
       ]}
       destroyOnHidden
     >
-      <p style={{ color: '#65645f', marginTop: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
         Deja el filtro vacío para incluir todos los registros, o elige uno o varios tipos.
-      </p>
+      </Typography.Paragraph>
       <div>
         <label style={{ display: 'block', marginBottom: 6, fontWeight: 500 }}>Tipo</label>
         <Select

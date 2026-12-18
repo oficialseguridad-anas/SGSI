@@ -1,4 +1,4 @@
-import { Typography } from 'antd';
+import { theme, Typography } from 'antd';
 import { BRAND } from '../../../shared/theme/brand';
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
 // Físicos, Tecnológicos) — mismo formato, solo cambian el título y el rango de
 // controles de cada una.
 export function EncabezadoRevisionAnexoA({ titulo, rangoControles }: Props) {
+  const { token } = theme.useToken();
   return (
     <>
       <div style={{ borderLeft: `4px solid ${BRAND.teal}`, paddingLeft: 16 }}>
@@ -26,7 +27,7 @@ export function EncabezadoRevisionAnexoA({ titulo, rangoControles }: Props) {
       <Typography.Text type="secondary" style={{ display: 'block', textAlign: 'center', marginBottom: 20 }}>
         Uso: guía de campo / checklist / registro de evidencia
       </Typography.Text>
-      <div style={{ background: BRAND.bg, border: `1px solid ${BRAND.tealLight}33`, borderRadius: 6, padding: 16 }}>
+      <div style={{ background: token.colorFillTertiary, border: `1px solid ${BRAND.tealLight}33`, borderRadius: 6, padding: 16 }}>
         <Typography.Text strong style={{ color: BRAND.tealDark, display: 'block', marginBottom: 6 }}>
           Propósito del documento
         </Typography.Text>

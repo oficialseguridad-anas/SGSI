@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { fetchEmpleados } from '../../accounts/api';
 import { descargarArchivo, nombreDeArchivo } from '../../../shared/api/descargarArchivo';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import {
   actualizarIncidente,
   crearIncidente,
@@ -37,10 +38,10 @@ export function IncidenteFormModal({ open, incidente, onClose }: Props) {
   // acceso) — la mayoría de responsables de un incidente no tienen por qué tener una
   // cuenta con login en el sistema.
   const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results, [
+    incidente?.responsable,
+    incidente?.registrado_por,
+  ]);
 
   useEffect(() => {
     if (!open) return;

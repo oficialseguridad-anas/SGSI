@@ -2686,4 +2686,384 @@ se hizo con Objetivos en la sección 10.
   limpio; `npx oxlint src/features/objetivos` solo muestra el mismo warning
   preexistente de `exhaustive-deps` en `ObjetivosPage.tsx` (ya existía antes de este
   cambio). Backend
+
+## 18. Mejora visual del frontend + saneamiento de seguridad de dependencias (2026-12-18, a pedido del usuario)
+
+El usuario pidió mejorar la parte visual del aplicativo ("que se vea agradable,
+mejor experiencia, amigable"), abierto a agregar tecnología nueva siempre que fuera
+segura y se adaptara al proyecto. Antes de tocar nada se guardó un punto de
+restauración: commit **Ajuste18** en `main` + rama `backup/antes-rediseno-visual-2026-12-18`
+apuntando a ese mismo commit.
+
+Se le preguntó al usuario el alcance (confirmado): **base primero, iterar después**
+(tema/layout/componentes compartidos en vez de rediseñar las ~25 páginas una por
+una), **mantener la paleta institucional** (verde azulado + naranja de ANAS WAYUU)
+refinándola, y **sí agregar modo oscuro** con un interruptor en el header.
+
+### Auditoría de seguridad de dependencias (antes de agregar nada nuevo)
+- `npm audit` reveló 3 vulnerabilidades **preexistentes** (no introducidas en esta
+  sesión): `vite` 8.3.5 — **crítica**, "Network-exposed development server permits
+  remote code execution" (GHSA-p4f5-76q4-ffq7, rango `>=8.3.0 <8.3.7`) — relevante
+  porque `vite.config.ts` ya expone el server en la red (`server: { host: true }`,
+  para que otros equipos de la red local entren por IP); y `react-router`/
+  `react-router-dom` 7.18.2 — varias **altas** (ReDoS, ataque CSRF cross-scheme,
+  prototype pollution) y moderadas (XSS, open redirect).
+- Se corrigieron subiendo versiones exactas: `vite` → `8.4.4`, `react-router-dom` →
+  `7.18.8`. `npm audit` después: **0 vulnerabilidades**.
+
+### Tecnología nueva agregada (vetada antes de instalar)
+- `@fontsource-variable/inter@5.3.2` — fuente tipográfica Inter autoalojada
+  (variable, un solo archivo cubre todos los pesos), licencia OFL-1.1, publicada por
+  el proyecto Fontsource (muy usado, sin dependencias de runtime). Se eligió sobre
+  Google Fonts vía CDN a propósito: autoalojada significa **cero peticiones de red a
+  terceros** en tiempo de ejecución — nada que notifique a Google qué usuario entra a
+  este sistema interno de salud, y sigue funcionando si ese CDN externo cae o está
+  bloqueado en la red de la entidad.
+
+### Cambios de base (tema, layout, limpieza)
+- `frontend/src/shared/theme/colorScheme.tsx` (nuevo): `ColorSchemeProvider` +
+  `useColorScheme()` — maneja `'light' | 'dark'`, persistido en
+  `localStorage['sgsi_color_scheme']`, con fallback a `prefers-color-scheme` del
+  sistema operativo en la primera visita. También sincroniza
+  `document.documentElement.dataset.theme` para el CSS global (scrollbar).
+- `frontend/src/shared/theme/ThemeRoot.tsx` (nuevo): centraliza el `ConfigProvider`
+  de antd — antes vivía inline en `main.tsx` con un único tema fijo. Ahora alterna
+  `theme.defaultAlgorithm`/`theme.darkAlgorithm` de antd según `useColorScheme()`
+  (antd recalcula automáticamente todos los tokens de superficie/contraste/texto de
+  cada componente, sin tener que redefinir manualmente los colores de cada uno).
+  Mantiene la marca (verde institucional como `colorPrimary`, sidebar/header en
+  `tealDark`) y suma `borderRadius: 8`, la tipografía Inter, y colores de fondo
+  dedicados para modo oscuro (`BRAND.bgDark`/`BRAND.surfaceDark`, nuevos en
+  `shared/theme/brand.ts`).
+- `frontend/src/main.tsx`: ahora monta `<ColorSchemeProvider><ThemeRoot>...` en vez
+  del `ConfigProvider` fijo de antes; importa la fuente autoalojada.
+- `frontend/src/shared/layout/Shell.tsx`: nuevo botón de alternar modo claro/oscuro
+  en el header (ícono sol/luna de `@ant-design/icons`, con `Tooltip`), sombra sutil
+  en el header, y el avatar del usuario pasa a usar el naranja institucional en vez
+  del gris por defecto de antd.
+- `frontend/src/index.css`: reescrito — se eliminaron variables CSS y reglas
+  (`h1`/`h2`/`.counter`/colores de "código") que eran puro sobrante de la plantilla
+  por defecto de `create-vite` y que **nadie más usaba** (confirmado con `grep`) —
+  salvo dos excepciones encontradas: `Typography.Title level={2}` en `LoginPage.tsx`
+  y `CambiarPasswordPage.tsx` sí heredaban, sin que nadie lo hubiera pedido, el
+  `font-size: 24px`/tracking de esas reglas muertas (efecto colateral accidental, ya
+  limpio). Se agregó scrollbar fina y consistente (clara/oscura según
+  `data-theme`) y un reset mínimo (`box-sizing`). Se conservaron intactas las
+  clases que sí se usan: `.app-content`, `.previsualizar-excel`,
+  `.login-brand-panel`.
+- Eliminados `frontend/src/App.css` y `frontend/src/assets/{hero.png,react.svg,vite.svg}`
+  — sobrantes de la plantilla de `create-vite`, confirmado con `grep` que nada los
+  importaba.
+- Verificado: `npm audit` en 0 tras las subidas de versión; `npx tsc --noEmit -p .`
+  limpio; `npx oxlint src` sin advertencias nuevas (el único warning nuevo,
+  `colorScheme.tsx` exportando componente+hook en el mismo archivo, es el mismo
+  patrón ya aceptado en `AuthContext.tsx`, que tiene la misma advertencia
+  preexistente). Frontend reiniciado tras el cambio de dependencias; confirmado que
+  Vite sirve `main.tsx` y el CSS de la fuente sin error 200/200.
+
+### Pendiente para una próxima iteración (no se tocó en esta tanda)
+Quedó fuera a propósito, según el alcance acordado ("base primero"): rediseño
+específico de cada página individual (Riesgos, Indicadores, Objetivos, Auditorías,
+Dashboard, etc.) — todas heredan ya la mejora de tema/tipografía/modo oscuro al
+estar construidas sobre los mismos componentes de antd, pero no se revisó el layout
+particular de ninguna.
   reiniciado.
+
+## 19. Corrección de legibilidad en modo oscuro (texto/fondos "chrome" con color fijo)
+
+Tras activar el modo oscuro (sección 18), el usuario reportó con capturas de
+pantalla que varios textos quedaban ilegibles (letras oscuras sobre fondo oscuro) en
+las tarjetas KPI de varios módulos y en las gráficas del dashboard. Causa: varios
+componentes fijaban colores de texto/fondo "chrome" (no semánticos) con valores hex
+literales en vez de usar los tokens de tema de antd, así que no reaccionaban al
+cambiar el algoritmo claro/oscuro.
+
+Se corrigió, sin tocar en ningún caso los colores semánticos de estado/nivel
+(`COLOR_NIVEL_RIESGO`, `COLOR_ESTADO_HALLAZGO`, paletas de las gráficas, etc., que
+deliberadamente no se tematizan):
+
+- **13 gráficas del dashboard** (`features/dashboard/components/Grafica*.tsx`,
+  echarts): texto de leyenda/ejes, número central grande, subtítulo y bordes de
+  tabla pasaron de hex fijo a `coloresTextoGrafica(scheme)`, nuevo helper en
+  `frontend/src/shared/theme/chartColors.ts`.
+- **Tarjetas KPI duplicadas** en 5 páginas (`ActivosPage`, `RevisionesActivosPage`,
+  `HallazgosPage`, `RiesgosPage`, `DocumentosPage`): el número grande y la etiqueta
+  pasaron de `#1a1a1a`/`#4a4944` a `token.colorText`/`token.colorTextSecondary`
+  (`theme.useToken()` de antd); en los desgloses por criticidad/nivel, el texto de
+  cada chip pasó de `#65645f` a `token.colorTextSecondary`.
+- **Cajas de ayuda/resumen con fondo gris fijo** sobre texto de antd (que sí cambia
+  con el tema): `ActivoFormModal`, `AplicabilidadFormModal`,
+  `SeguimientoFormModal` (indicadores), `DocumentoFormModal`,
+  `DetalleRevisionDireccionDrawer` — fondo `#f0f0f0`/`#f5f5f5`/`#fafafa` → 
+  `token.colorFillTertiary`, borde `#d9d9d9`/`#e1e0d9` → `token.colorBorderSecondary`.
+- **`AuditoriaDetalleDrawer`**: pestañas de checklist (texto y borde inferior) y la
+  caja resumen de hallazgo asignado, mismo criterio (`token.colorText`,
+  `token.colorBorderSecondary`, `token.colorFillTertiary`).
+- **`MapaCalorRiesgosModal`** (riesgos): encabezado de tabla y etiqueta
+  "Probabilidad \ Impacto" — mismo helper `coloresTextoGrafica` que las gráficas del
+  dashboard, por ser el mismo patrón de tabla con colores "chrome" fijos.
+- **4 modales de "Descargar Excel/Ficha"** (Riesgos, Incidentes, Indicadores,
+  Objetivos): el texto de ayuda (`<p style={{ color: '#65645f' }}>`) pasó a
+  `<Typography.Paragraph type="secondary">`, que ya es theme-aware por sí solo.
+
+Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src` sin advertencias nuevas
+respecto a las ya aceptadas antes de este cambio. No se hizo verificación visual en
+navegador (no hay herramienta de captura de pantalla disponible en esta sesión) —
+solo verificación estática de tipos/lint.
+
+**Caso adicional reportado por el usuario con capturas de pantalla** (caja
+"Propósito del documento" en las 4 páginas de Revisión del Anexo A — Organizacionales,
+Personas, Físicos, Tecnológicos): el texto quedaba invisible porque el recuadro
+usaba `background: BRAND.bg` (un verde claro fijo, pensado para modo claro) mientras
+el `Typography.Text` de adentro, sin `type="secondary"`, sí seguía el token de texto
+de antd — en oscuro eso es texto casi blanco sobre un fondo que seguía siendo claro.
+Corregido en `frontend/src/features/seguimientoAnexoA/components/EncabezadoRevisionAnexoA.tsx`
+(compartido por las 4 páginas): el fondo del recuadro pasó de `BRAND.bg` a
+`token.colorFillTertiary`. Se revisaron los demás usos de `background: BRAND.bg`
+(paneles de `LoginPage`/`CambiarPasswordPage`) y de `background: BRAND.tealDark`
+(encabezados de tablas en el Anexo A) — todos esos sí tienen su texto emparejado con
+un color fijo explícito (blanco), por lo que no tienen este problema y se dejaron
+intactos.
+
+## 20. Mejora visual de botones y menú principal
+
+El usuario pidió mejorar el estilo de los botones y del menú lateral en todo el
+aplicativo. Al ser tokens centralizados de antd (no estilos sueltos por página), el
+cambio en `frontend/src/shared/theme/ThemeRoot.tsx` se propaga automáticamente a
+todos los botones y al menú de todas las páginas, sin tocar cada una:
+
+- **Botones** (`components.Button` en `ThemeRoot.tsx`): `fontWeight: 500` (antes
+  heredaba el peso normal de antd), altura un poco más generosa
+  (`controlHeight`/`LG`/`SM`: 34/42/28 px) y más padding horizontal (18/22 px), sombra
+  sutil solo en los botones primarios (`primaryShadow`) y ninguna en los
+  secundarios/por defecto (`defaultShadow: 'none'`, para no verse "pesados" cuando
+  hay varios uno al lado del otro, como en casi todos los formularios del sistema).
+- **Menú lateral** (`components.Menu` en `ThemeRoot.tsx`): los ítems pasan de bloques
+  rectangulares pegados al borde a "píldoras" redondeadas con margen
+  (`itemBorderRadius`/`subMenuItemBorderRadius: 8`, `itemMarginInline: 10`,
+  `itemMarginBlock: 4`), un poco más de alto (`itemHeight: 42`) y más separación entre
+  ícono y texto (`iconMarginInlineEnd: 12`); el hover pasa de un verde sólido fijo a
+  una superposición translúcida blanca (`darkItemHoverBg: 'rgba(255,255,255,0.08)'`)
+  que se nota igual de bien si el panel se reutilizara alguna vez para otro color de
+  marca; los submenús (Seguimiento Anexo A, Auditoría Interna, Gestión de Usuarios)
+  tienen un fondo ligeramente distinto (`darkSubMenuItemBg`) para notar la jerarquía
+  a simple vista.
+- **Hover del header**: los 2 botones de ícono (colapsar sidebar, alternar
+  claro/oscuro) y el disparador del menú de usuario no podían depender de los tokens
+  claro/oscuro de antd porque el header se queda siempre en `tealDark` fijo en ambos
+  modos — se les agregaron las clases `.shell-header-icon-btn`/
+  `.shell-header-user-trigger` en `frontend/src/index.css`, con un hover translúcido
+  blanco que sí se nota sobre ese fondo fijo.
+
+### Segunda pasada (el usuario reportó que, en pantalla, los cambios se veían "casi
+iguales" — los ajustes de la primera pasada eran reales pero demasiado sutiles para
+notarse a simple vista)
+
+- **Botones, mucho más marcados**: `fontWeight: 600` (antes 500), `borderRadius: 10`
+  propio del botón (antes heredaba el 8 global), y sobre todo — los botones
+  `type="default"` (la mayoría de los botones de acción del sistema, ej. "Descargar
+  matriz", "Ver mapa de calor") dejan de verse grises/genéricos: ahora llevan borde y
+  texto en el teal institucional en reposo, no solo al pasar el mouse (antes ya se
+  ponían teal en hover por comportamiento estándar de antd, pero en reposo eran
+  grises). En modo oscuro se usa un teal más claro, nuevo en la paleta
+  (`BRAND.tealAccentDark = '#5EEAD4'`), porque el teal institucional normal
+  (`#12746A`) da un contraste de solo ~3:1 contra los fondos oscuros del sistema —
+  insuficiente para texto — mientras que este tono más claro da >11:1. El botón
+  primario (teal sólido, ej. "+ Nuevo riesgo") suma una sombra con tinte teal más
+  visible (`primaryShadow`) en vez de una sombra gris genérica.
+- **Micro-interacción en todos los botones** (`frontend/src/index.css`): un
+  desplazamiento vertical sutil (`translateY(-1px)`) al pasar el mouse sobre
+  cualquier botón de la app, con una transición suave — no cambia color/semántica,
+  solo da una sensación más "táctil" al pasar el mouse.
+- **Menú lateral reorganizado en 2 secciones con título**, en vez del separador fino
+  de la primera pasada (mucho menos notorio): los ítems de módulos del SGSI quedan
+  bajo el título "MÓDULOS SGSI" y Backups/Seguridad bajo "ADMINISTRACIÓN"
+  (`type: 'group'` de antd Menu, con los tokens `darkGroupTitleColor`/
+  `groupTitleFontSize`/`groupTitleLineHeight` en `ThemeRoot.tsx`). En
+  `frontend/src/shared/layout/Shell.tsx`: `NAV_ITEMS` se separó en `NAV_ITEMS` (resto
+  de módulos) y el nuevo arreglo `NAV_ITEMS_ADMINISTRACION` (Backups/Seguridad); el
+  campo `divider?: boolean` que se había agregado en la primera pasada se revirtió
+  por quedar sin uso. Los íconos del menú también crecieron un poco (`iconSize: 17`,
+  antes 16).
+
+Verificado (ambas pasadas): `npx tsc --noEmit -p .` limpio; `npx oxlint src/shared`
+sin advertencias nuevas (solo la ya aceptada de `colorScheme.tsx`). No se hizo
+verificación visual en navegador (sin herramienta de captura en esta sesión) — solo
+verificación estática; el usuario fue quien detectó, mirando la app en vivo, que la
+primera pasada no se notaba lo suficiente. El usuario confirmó que la segunda pasada
+sí mejoró.
+
+### Tercera pasada — iconografía, colapsar/expandir y submenús
+
+El usuario pidió seguir afinando puntualmente el menú lateral en 3 frentes, elegidos
+de una lista que se le ofreció:
+
+- **Iconografía de los submenús**: los ítems hijos de "Seguimiento Anexo A",
+  "Auditoría Interna" y "Gestión de Usuarios" tenían `icon: null` (se veían "vacíos"
+  a la izquierda del texto, sin alinear con sus padres que sí tienen ícono). Se les
+  asignó ícono propio a los 11 ítems hijos en `frontend/src/shared/layout/Shell.tsx`
+  (`NAV_ITEMS`): Organizacionales → `ApartmentOutlined`, Personas →
+  `IdcardOutlined`, Físicos → `HomeOutlined`, Tecnológicos → `LaptopOutlined`;
+  Matriz de Priorización → `OrderedListOutlined`, Programa Anual →
+  `CalendarOutlined`, Auditorías → `AuditOutlined`, Hallazgos de auditoría →
+  `FlagOutlined`; Empleados → `UserOutlined`, Usuarios → `UserSwitchOutlined`, Roles
+  → `LockOutlined`.
+- **Colapsar/expandir**: se detectó que `collapsedWidth={0}` estaba fijo siempre —
+  es decir, al darle clic al botón de colapsar en escritorio el sidebar
+  desaparecía por completo (ancho 0), en vez de quedar en modo "solo íconos" como es
+  el comportamiento esperado de un sidebar colapsable; ese ancho 0 solo tiene sentido
+  para el colapso automático en pantallas angostas (`breakpoint="lg"`, pensado para
+  ocultarlo del todo en móvil). Se agregó el estado `esMovil` (con
+  `onBreakpoint={setEsMovil}`) para distinguir ambos casos:
+  `collapsedWidth={esMovil ? 0 : 80}` — en escritorio ahora sí queda una franja de
+  80px con solo los íconos (y tooltips nativos de antd al pasar el mouse); en móvil
+  se sigue ocultando del todo como antes.
+- **Submenús desplegados**: además de los íconos nuevos, se agregó el token
+  `darkPopupBg: BRAND.tealDark` en `ThemeRoot.tsx` para que el submenú flotante que
+  aparece cuando el sidebar está en modo solo-íconos (80px) combine con la marca en
+  vez de usar el gris oscuro por defecto del algoritmo dark de antd.
+
+Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src/shared` sin advertencias
+nuevas. No se hizo verificación visual en navegador.
+
+### Cuarta pasada — ancho del sidebar (etiquetas truncadas)
+
+El usuario reportó (con capturas) que varias etiquetas del menú no se alcanzaban a
+leer completas: el ítem padre "Seguimiento Anexo A" se veía como "Seguimiento An."
+y, al expandirlo, sus hijos como "Organizacio" en vez de "Organizacionales"; lo
+mismo le pasaba a "Gestión de Usuarios". Causa: el `Sider` no tenía un `width`
+explícito, así que usaba el default de antd (200px), insuficiente para esos textos
+más largos sumados al ícono, el margen del ítem y la flecha de expandir/colapsar
+submenú — y los hijos pierden aún más espacio por la indentación extra del nivel.
+
+Ajustes en `frontend/src/shared/layout/Shell.tsx` y
+`frontend/src/shared/theme/ThemeRoot.tsx`:
+- `Sider`: `width={248}` (antes 200, implícito).
+- Tokens de `Menu`: `itemMarginInline` 10→8, `iconSize` 17→16,
+  `iconMarginInlineEnd` 12→10 — para recuperar unos px adicionales de espacio para
+  el texto sin que los íconos se vean demasiado pequeños.
+
+Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src/shared` sin advertencias
+nuevas; HMR aplicado sin errores. No se hizo verificación visual en navegador.
+
+## 21. Empleados: conteo visible y marcar inactivo desde la tabla (2026-12-18, a pedido del usuario)
+
+El usuario pidió, viendo la página de Empleados: (a) mostrar la cantidad de
+empleados en la parte superior, y (b) poder marcar cuando un empleado ya no está en
+la entidad. El modelo `accounts.Empleado` ya tenía el campo `activo` (booleano,
+default `True`) desde antes, y el formulario de edición (`EmpleadoFormModal.tsx`) ya
+permitía cambiarlo — pero requería abrir "Editar" cada vez, y la cantidad total
+nunca se mostraba (solo aparecía un "X de Y" al filtrar por texto).
+
+Cambios, solo en `frontend/src/features/accounts/pages/EmpleadosPage.tsx` (sin
+cambios de backend, el campo y el endpoint ya existían):
+- Título de la tarjeta ahora muestra siempre `Tag`s con el total de empleados y,
+  si hay alguno, la cantidad de inactivos (`{empleados.length} en total` / `{N}
+  inactivo(s)`).
+- La columna "Activo" pasó de un `Tag` de solo lectura a un `Switch` interactivo
+  (visible solo con permiso `accounts.change_empleado`; sin el permiso se sigue
+  viendo el `Tag` como antes). Al cambiarlo pide confirmación con `Popconfirm`
+  (con una nota de que el empleado sigue apareciendo en registros existentes, solo
+  deja de poder elegirse en asignaciones nuevas) y guarda con una nueva mutación
+  `cambiarActivoMutation` que reutiliza `actualizarEmpleado` (el mismo endpoint PUT
+  que ya usaba el formulario de edición, reenviando nombre/cargo/correo actuales
+  más el `activo` invertido).
+
+Nota para una posible siguiente iteración (no se hizo ahora, para no ampliar el
+alcance sin pedirlo): ningún selector de empleados en el resto del aplicativo
+(`opcionesEmpleados` en Riesgos, Auditorías, Documentos, Revisión por la Dirección,
+Seguimiento Anexo A, Incidentes) filtra por `activo` — es decir, un empleado
+marcado inactivo todavía aparece como opción al asignar responsable/revisor en
+esas pantallas. Si se quiere que un empleado inactivo deje de ofrecerse como
+opción nueva (manteniendo las asignaciones ya existentes), habría que agregar ese
+filtro en cada uno de esos componentes.
+
+Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src/features/accounts` sin
+advertencias nuevas (mismo patrón preexistente de `exhaustive-deps` en `useMemo`);
+HMR aplicado sin errores. No se hizo verificación visual en navegador.
+
+### Segunda parte: ya no ofrecer empleados inactivos en asignaciones nuevas
+
+Confirmado por el usuario como seguimiento directo de lo anterior. Se creó
+`frontend/src/shared/utils/opcionesEmpleados.ts` con un helper
+`construirOpcionesEmpleados(empleados, idsAsignados)` que arma las opciones de un
+`<Select>` de empleados excluyendo a los marcados `activo: false`, pero
+**conservando** a cualquiera que ya esté asignado en el registro que se está
+editando (para no "perder" una asignación existente solo porque esa persona ya no
+está activa — el usuario solo pidió dejar de ofrecerlos en asignaciones *nuevas*).
+
+Se reemplazó el `.map()` manual que construía `opcionesEmpleados` por este helper
+en los 10 componentes que tienen selectores de Empleado, pasando como
+`idsAsignados` los campos de persona ya existentes en el registro editado (así,
+si por ejemplo el auditor líder de una auditoría ya cerrada fue marcado inactivo
+después, su nombre no desaparece del formulario):
+
+- `riesgos/components/RiesgoFormModal.tsx` — `propietarios_riesgo`
+- `riesgos/components/TratamientoFormModal.tsx` — `responsables`
+- `auditorias/components/SeguimientoFormModal.tsx` — `responsables`
+- `documentos/components/DocumentoFormModal.tsx` — `propietarios` + `aprobadores`
+- `incidentes/components/IncidenteFormModal.tsx` — `responsable` + `registrado_por`
+- `seguimientoAnexoA/components/RevisionAnexoAFormModal.tsx` — `revisor` +
+  `responsable`
+- `seguimientoAnexoA/components/RevisionPersonasFormModal.tsx` — `revisor` +
+  `responsable_talento_humano` + `responsable_tecnologia`
+- `revisionDireccion/components/NuevaRevisionDireccionModal.tsx` — sin ids previos
+  (siempre es un registro nuevo)
+- `revisionDireccion/components/DetalleRevisionDireccionDrawer.tsx` — `preside` +
+  `asistentes` (el selector de responsable del formulario de "agregar compromiso"
+  reutiliza la misma lista ya filtrada; no hace falta preservar nada ahí porque
+  siempre crea un compromiso nuevo)
+- `auditoriaInterna/components/AuditoriaDetalleDrawer.tsx` — `auditor_lider` +
+  `equipo_auditor` + `aprobado_por` (el selector de auditor de "agregar sesión" usa
+  la misma lista filtrada, por la misma razón que el compromiso de arriba)
+
+No se tocó el backend: el campo `Empleado.activo` y el endpoint `/empleados/` ya
+existían.
+
+Verificado: `npx tsc --noEmit -p .` limpio en todo el proyecto; `npx oxlint` sobre
+los 7 directorios de features tocados sin advertencias nuevas (mismos
+`exhaustive-deps` preexistentes); HMR aplicado sin errores en los 9 archivos
+editados. No se hizo verificación visual en navegador.
+
+### Tercera parte: fecha de inactivación
+
+El usuario pidió poder registrar (o indicar manualmente) la fecha en la que un
+empleado dejó de estar activo en la entidad, en vez de solo guardar el booleano
+`activo`.
+
+Backend:
+- `backend/apps/accounts/models.py`: se agregó `Empleado.fecha_inactivo`
+  (`DateField`, `null=True, blank=True`, `db_column='fechaInactivo'`). Migración
+  `0009_empleado_fecha_inactivo` generada y aplicada contra la base real en Docker.
+- `backend/apps/accounts/serializers.py` (`EmpleadoSerializer`): se agregó el campo
+  a `fields` y un `validate()` que mantiene la consistencia sin depender de que el
+  frontend lo calcule bien: si `activo=True`, fuerza `fecha_inactivo=None`
+  (limpia cualquier fecha vieja); si `activo=False` y no llegó una fecha explícita
+  (ni ya tenía una guardada), la completa con la fecha de hoy
+  (`timezone.localdate()`). Si el cliente sí manda una fecha específica junto con
+  `activo=False`, esa fecha explícita se respeta tal cual (así se puede "colocarla
+  al momento de realizar la inactividad", como pidió el usuario, incluso con una
+  fecha distinta a hoy).
+- Se reinició `waitress-serve.exe` (cambio de backend, no recarga solo) y se
+  verificó con `curl` que `/api/v1/empleados/` sigue respondiendo (401 sin token,
+  como se espera).
+
+Frontend:
+- `frontend/src/features/accounts/types.ts`: `Empleado.fecha_inactivo: string |
+  null` y `EmpleadoInput.fecha_inactivo?: string | null`.
+- `frontend/src/features/accounts/components/EmpleadoFormModal.tsx`: cuando el
+  radio "¿Activo en la organización?" está en "No", aparece un `DatePicker`
+  adicional ("Fecha de inactivación", con nota de que si se deja vacía se registra
+  la de hoy); se oculta cuando está en "Sí" (el valor se limpia en el backend de
+  todas formas).
+- `frontend/src/features/accounts/pages/EmpleadosPage.tsx`: el switch rápido de la
+  columna "Activo en la entidad" ahora, al desactivar, abre un modal pidiendo la
+  fecha de inactivación (prellenada con hoy) en vez de solo pedir confirmación;
+  al reactivar sigue siendo un `Popconfirm` simple (sin fecha, ya que el backend
+  la limpia solo). Se agregó una columna nueva "Fecha de inactivación" en la
+  tabla.
+
+Verificado: `npx tsc --noEmit -p .` limpio; `npx oxlint src/features/accounts` sin
+advertencias nuevas (mismos `exhaustive-deps` preexistentes); migración aplicada
+sin error; backend reiniciado y respondiendo. No se hizo verificación visual en
+navegador.

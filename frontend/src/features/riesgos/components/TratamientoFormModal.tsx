@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Form, Input, Modal, Select, message } from 'antd';
 import { useEffect } from 'react';
 import { fetchEmpleados } from '../../accounts/api';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import { actualizarTratamiento, crearTratamiento } from '../api';
 import type { Riesgo, TratamientoRiesgo, TratamientoRiesgoInput } from '../types';
 
@@ -33,10 +34,7 @@ export function TratamientoFormModal({ open, riesgo, tratamiento, onClose }: Pro
   const queryClient = useQueryClient();
 
   const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results, tratamiento?.responsables);
 
   useEffect(() => {
     if (!open) return;

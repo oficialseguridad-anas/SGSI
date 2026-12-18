@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { fetchEmpleados } from '../../accounts/api';
 import { fetchActivos } from '../../activos/api';
 import { fetchControlesCatalogo } from '../../controles/api';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import { crearAmenaza, crearRiesgo, fetchAmenazas, actualizarRiesgo } from '../api';
 import { descripcionDe, ESCALA_IMPACTO, ESCALA_PROBABILIDAD, opcionesEscala } from '../escalasRiesgo';
 import { calcularNivelDeRiesgo, COLOR_NIVEL_RIESGO, NOMBRE_NIVEL_RIESGO, TEXTO_NIVEL_RIESGO } from '../nivelRiesgo';
@@ -33,10 +34,7 @@ export function RiesgoFormModal({ open, riesgo, onClose }: Props) {
   // Empleado (no Usuario): un propietario de riesgo no necesariamente tiene cuenta de
   // acceso al sistema.
   const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results, riesgo?.propietarios_riesgo);
   const { data: controles } = useQuery({
     queryKey: ['controles-catalogo'],
     queryFn: fetchControlesCatalogo,

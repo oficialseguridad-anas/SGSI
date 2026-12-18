@@ -3,6 +3,7 @@ import { DatePicker, Form, Input, Modal, Select, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { fetchEmpleados } from '../../accounts/api';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import { crearRevisionDireccion } from '../api';
 import type { RevisionDireccionInput } from '../types';
 
@@ -69,10 +70,7 @@ export function NuevaRevisionDireccionModal({ open, onClose, onCreada }: Props) 
     onError: () => message.error('No se pudo crear la revisión. Revisa los datos e intenta de nuevo.'),
   });
 
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results);
 
   return (
     <Modal

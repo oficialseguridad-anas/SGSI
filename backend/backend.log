@@ -1,5 +1,13 @@
 INFO:waitress:Serving on http://0.0.0.0:8000
-WARNING:waitress.queue:Task queue depth is 1
-WARNING:waitress.queue:Task queue depth is 2
-WARNING:waitress.queue:Task queue depth is 1
-WARNING:waitress.queue:Task queue depth is 2
+Unauthorized: /api/v1/empleados/
+WARNING:django.request:Unauthorized: /api/v1/empleados/
+Unauthorized: /api/v1/empleados/
+WARNING:django.request:Unauthorized: /api/v1/empleados/
+Unauthorized: /api/v1/indicadores/
+WARNING:django.request:Unauthorized: /api/v1/indicadores/
+Unauthorized: /api/v1/actividades-objetivo/
+WARNING:django.request:Unauthorized: /api/v1/actividades-objetivo/
+Unauthorized: /api/v1/riesgos/
+WARNING:django.request:Unauthorized: /api/v1/riesgos/
+Unauthorized: /api/v1/usuarios/
+WARNING:django.request:Unauthorized: /api/v1/usuarios/

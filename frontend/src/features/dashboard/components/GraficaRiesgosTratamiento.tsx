@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, Skeleton } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
+import { coloresTextoGrafica } from '../../../shared/theme/chartColors';
+import { useColorScheme } from '../../../shared/theme/colorScheme';
 import { fetchRiesgos } from '../../riesgos/api';
 import {
   CLARO_ESTADO_TRATAMIENTO as CLARO,
@@ -35,6 +37,10 @@ export function GraficaRiesgosTratamiento() {
 
   const total = ORDEN.reduce((suma, clave) => suma + conteos[clave], 0);
 
+  const { scheme } = useColorScheme();
+
+  const colores = coloresTextoGrafica(scheme);
+
   const opcionGrafica = useMemo(
     () => ({
       animationDuration: 900,
@@ -59,14 +65,14 @@ export function GraficaRiesgosTratamiento() {
         data: ORDEN.map((clave) => NOMBRE[clave]),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#52514e', fontSize: 12, fontWeight: 500 },
+        axisLabel: { color: colores.texto, fontSize: 12, fontWeight: 500 },
       },
       series: [
         {
           name: 'Riesgos por estado de tratamiento',
           type: 'bar' as const,
           barWidth: '55%',
-          label: { show: true, position: 'right' as const, fontWeight: 700, fontSize: 13, color: '#0b0b0b' },
+          label: { show: true, position: 'right' as const, fontWeight: 700, fontSize: 13, color: colores.textoFuerte },
           itemStyle: { borderRadius: [0, 8, 8, 0], shadowBlur: 10, shadowColor: 'rgba(11,11,11,0.14)' },
           emphasis: { itemStyle: { shadowBlur: 18, shadowColor: 'rgba(11,11,11,0.30)' } },
           data: ORDEN.map((clave) => ({
@@ -92,11 +98,11 @@ export function GraficaRiesgosTratamiento() {
           type: 'text' as const,
           right: 8,
           top: 0,
-          style: { text: `${total} riesgos`, fontSize: 12, fill: '#898781' },
+          style: { text: `${total} riesgos`, fontSize: 12, fill: colores.textoSuave },
         },
       ],
     }),
-    [conteos, total],
+    [conteos, total, scheme],
   );
 
   if (isLoading) {
@@ -118,7 +124,7 @@ export function GraficaRiesgosTratamiento() {
       {vistaTabla ? (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: 'left', color: '#52514e', borderBottom: '1px solid #e1e0d9' }}>
+            <tr style={{ textAlign: 'left', color: colores.texto, borderBottom: `1px solid ${colores.borde}` }}>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Estado del tratamiento</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Riesgos</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Porcentaje</th>
@@ -126,7 +132,7 @@ export function GraficaRiesgosTratamiento() {
           </thead>
           <tbody>
             {ORDEN.map((clave) => (
-              <tr key={clave} style={{ borderBottom: '1px solid #f0efec' }}>
+              <tr key={clave} style={{ borderBottom: `1px solid ${colores.bordeSuave}` }}>
                 <td style={{ padding: '6px 8px' }}>
                   <span
                     style={{

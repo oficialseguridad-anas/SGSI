@@ -1,6 +1,6 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Modal, Select, message } from 'antd';
+import { Button, Modal, Select, Typography, message } from 'antd';
 import { useState } from 'react';
 import { descargarMatrizRiesgos } from '../api';
 import { NOMBRE_ESTADO_TRATAMIENTO, type EstadoTratamientoConSinTratar } from '../estadoTratamiento';
@@ -55,9 +55,9 @@ export function DescargarMatrizRiesgosModal({ open, onClose }: Props) {
       ]}
       destroyOnHidden
     >
-      <p style={{ color: '#65645f', marginTop: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
         Deja cada filtro vacío para incluir todos los riesgos en ese criterio.
-      </p>
+      </Typography.Paragraph>
       <div style={{ marginBottom: 14 }}>
         <label style={{ display: 'block', marginBottom: 6, fontWeight: 500 }}>Nivel de riesgo</label>
         <Select

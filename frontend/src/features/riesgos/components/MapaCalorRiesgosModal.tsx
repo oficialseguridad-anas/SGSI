@@ -1,5 +1,7 @@
 import { Modal, Typography } from 'antd';
 import { Fragment } from 'react';
+import { useColorScheme } from '../../../shared/theme/colorScheme';
+import { coloresTextoGrafica } from '../../../shared/theme/chartColors';
 import { ESCALA_IMPACTO, ESCALA_PROBABILIDAD } from '../escalasRiesgo';
 import {
   calcularNivelDeRiesgo,
@@ -31,6 +33,8 @@ interface Props {
 }
 
 export function MapaCalorRiesgosModal({ open, onClose }: Props) {
+  const { scheme } = useColorScheme();
+  const colores = coloresTextoGrafica(scheme);
   const probabilidades = ESCALA_PROBABILIDAD.slice().reverse();
 
   return (
@@ -53,7 +57,7 @@ export function MapaCalorRiesgosModal({ open, onClose }: Props) {
             style={{
               fontSize: 12,
               fontWeight: 600,
-              color: '#52514e',
+              color: colores.texto,
               display: 'flex',
               alignItems: 'flex-end',
             }}
@@ -99,7 +103,7 @@ export function MapaCalorRiesgosModal({ open, onClose }: Props) {
 
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
-          <tr style={{ textAlign: 'left', color: '#52514e', borderBottom: '1px solid #e1e0d9' }}>
+          <tr style={{ textAlign: 'left', color: colores.texto, borderBottom: `1px solid ${colores.borde}` }}>
             <th style={{ padding: '6px 8px', fontWeight: 500 }}>Resultado (P × I)</th>
             <th style={{ padding: '6px 8px', fontWeight: 500 }}>Nivel de riesgo</th>
             <th style={{ padding: '6px 8px', fontWeight: 500 }}>Acción requerida</th>
@@ -107,7 +111,7 @@ export function MapaCalorRiesgosModal({ open, onClose }: Props) {
         </thead>
         <tbody>
           {NIVELES.map((nivel) => (
-            <tr key={nivel} style={{ borderBottom: '1px solid #f0efec' }}>
+            <tr key={nivel} style={{ borderBottom: `1px solid ${colores.bordeSuave}` }}>
               <td style={{ padding: '6px 8px', fontVariantNumeric: 'tabular-nums' }}>{RANGO[nivel]}</td>
               <td style={{ padding: '6px 8px' }}>
                 <span

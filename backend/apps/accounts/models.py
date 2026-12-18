@@ -18,6 +18,9 @@ class Empleado(TimeStampedModel):
     cargo = models.CharField(max_length=100, blank=True)
     correo = models.EmailField(blank=True)
     activo = models.BooleanField(default=True, verbose_name='¿Activo en la organización?')
+    fecha_inactivo = models.DateField(
+        null=True, blank=True, db_column='fechaInactivo', verbose_name='Fecha de inactivación',
+    )
 
     class Meta:
         verbose_name = 'empleado'

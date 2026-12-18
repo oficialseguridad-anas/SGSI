@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Divider, Form, Input, Modal, Radio, Select, Space, Tag, Typography, message } from 'antd';
+import { Button, Divider, Form, Input, Modal, Radio, Select, Space, Tag, theme, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { crearDireccion, actualizarActivo, crearActivo, fetchDirecciones } from '../api';
 import type { Activo, ActivoInput, NivelValoracion } from '../types';
@@ -75,6 +75,7 @@ interface Props {
 }
 
 export function ActivoFormModal({ open, activo, onClose }: Props) {
+  const { token } = theme.useToken();
   const [form] = Form.useForm<ActivoInput>();
   const queryClient = useQueryClient();
   const [nuevaDireccion, setNuevaDireccion] = useState('');
@@ -230,8 +231,8 @@ export function ActivoFormModal({ open, activo, onClose }: Props) {
         </Form.Item>
         <div
           style={{
-            background: '#f0f0f0',
-            border: '1px solid #d9d9d9',
+            background: token.colorFillTertiary,
+            border: `1px solid ${token.colorBorderSecondary}`,
             borderRadius: 4,
             padding: '8px 12px',
             marginBottom: 16,

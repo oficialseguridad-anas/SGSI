@@ -1,6 +1,6 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
-import { Button, InputNumber, Modal, Select, message } from 'antd';
+import { Button, InputNumber, Modal, Select, Typography, message } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { descargarFichaObjetivos } from '../api';
@@ -59,9 +59,9 @@ export function DescargarFichaObjetivosModal({ open, objetivos, onClose }: Props
       ]}
       destroyOnHidden
     >
-      <p style={{ color: '#65645f', marginTop: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
         Deja la selección vacía para incluir todos los objetivos (una hoja por cada uno).
-      </p>
+      </Typography.Paragraph>
       <div style={{ marginBottom: 14 }}>
         <label style={{ display: 'block', marginBottom: 6, fontWeight: 500 }}>Objetivos</label>
         <Select

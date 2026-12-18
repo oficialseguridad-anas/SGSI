@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Form, Input, Modal, Select, Switch, Typography, message } from 'antd';
+import { Form, Input, Modal, Select, Switch, theme, Typography, message } from 'antd';
 import { useEffect } from 'react';
 import { actualizarAplicabilidad } from '../api';
 import type { AplicabilidadControl, AplicabilidadInput, CategoriaControl, EstadoImplementacion } from '../types';
@@ -24,6 +24,7 @@ interface Props {
 }
 
 export function AplicabilidadFormModal({ open, aplicabilidad, onClose }: Props) {
+  const { token } = theme.useToken();
   const [form] = Form.useForm<Omit<AplicabilidadInput, 'control'>>();
   const queryClient = useQueryClient();
 
@@ -67,7 +68,7 @@ export function AplicabilidadFormModal({ open, aplicabilidad, onClose }: Props) 
     >
       <Typography.Paragraph
         type="secondary"
-        style={{ background: '#f5f5f5', padding: '8px 12px', borderRadius: 4, marginBottom: 16 }}
+        style={{ background: token.colorFillTertiary, padding: '8px 12px', borderRadius: 4, marginBottom: 16 }}
       >
         <Typography.Text strong>Categoría: </Typography.Text>
         {NOMBRE_CATEGORIA[aplicabilidad.control_categoria]}

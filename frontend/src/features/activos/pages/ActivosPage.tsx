@@ -1,6 +1,6 @@
 import { DownloadOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Col, Empty, Input, Row, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Col, Empty, Input, Row, Space, Table, Tag, theme, Typography, message } from 'antd';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../app/AuthContext';
@@ -55,6 +55,7 @@ function TarjetaKpi({
   onClick: () => void;
   desglose?: Record<NivelValoracion, number>;
 }) {
+  const { token } = theme.useToken();
   return (
     <Card
       size="small"
@@ -72,8 +73,8 @@ function TarjetaKpi({
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 12, height: '100%' }}>
         <div style={{ width: 4, borderRadius: 2, background: color }} />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, color: '#1a1a1a' }}>{valor}</div>
-          <div style={{ fontSize: 12.5, color: '#4a4944' }}>{etiqueta}</div>
+          <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, color: token.colorText }}>{valor}</div>
+          <div style={{ fontSize: 12.5, color: token.colorTextSecondary }}>{etiqueta}</div>
           {desglose && (
             <div style={{ display: 'flex', gap: 10, marginTop: 6, flexWrap: 'wrap', minHeight: 16 }}>
               {NIVELES_CRITICIDAD.filter((nivel) => desglose[nivel] > 0).map((nivel) => (
@@ -90,7 +91,7 @@ function TarjetaKpi({
                       display: 'inline-block',
                     }}
                   />
-                  <span style={{ color: '#65645f' }}>{NOMBRE_CRITICIDAD[nivel]} {desglose[nivel]}</span>
+                  <span style={{ color: token.colorTextSecondary }}>{NOMBRE_CRITICIDAD[nivel]} {desglose[nivel]}</span>
                 </span>
               ))}
             </div>

@@ -1,5 +1,6 @@
 from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Empleado, Rol, Usuario, UsuarioRol
@@ -10,11 +11,24 @@ class EmpleadoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Empleado
-        fields = ['id', 'nombre_completo', 'cargo', 'correo', 'activo', 'tiene_usuario', 'creado_en', 'actualizado_en']
+        fields = [
+            'id', 'nombre_completo', 'cargo', 'correo', 'activo', 'fecha_inactivo',
+            'tiene_usuario', 'creado_en', 'actualizado_en',
+        ]
         read_only_fields = ['id', 'creado_en', 'actualizado_en']
 
     def get_tiene_usuario(self, obj):
         return hasattr(obj, 'usuario') and obj.usuario is not None
+
+    def validate(self, attrs):
+        # Si queda activo, no debe quedar una fecha de inactivación vieja dando vueltas;
+        # si queda inactivo y no se indicó fecha, se asume "hoy" en vez de dejarla vacía.
+        activo = attrs.get('activo', getattr(self.instance, 'activo', True))
+        if activo:
+            attrs['fecha_inactivo'] = None
+        elif not attrs.get('fecha_inactivo') and not (self.instance and self.instance.fecha_inactivo):
+            attrs['fecha_inactivo'] = timezone.localdate()
+        return attrs
 
 
 class PermisoSerializer(serializers.ModelSerializer):

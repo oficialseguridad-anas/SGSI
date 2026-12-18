@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, Skeleton } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
+import { coloresTextoGrafica } from '../../../shared/theme/chartColors';
+import { useColorScheme } from '../../../shared/theme/colorScheme';
 import { fetchObjetivos } from '../../objetivos/api';
 import type { EstadoEjecucionActividad } from '../../objetivos/types';
 
@@ -31,6 +33,10 @@ export function GraficaEstadoActividadesObjetivos() {
 
   const total = ORDEN.reduce((suma, clave) => suma + conteos[clave], 0);
 
+  const { scheme } = useColorScheme();
+
+  const colores = coloresTextoGrafica(scheme);
+
   const opcionGrafica = useMemo(
     () => ({
       animationDuration: 900,
@@ -50,7 +56,7 @@ export function GraficaEstadoActividadesObjetivos() {
         itemWidth: 10,
         itemHeight: 10,
         itemGap: 18,
-        textStyle: { color: '#52514e', fontSize: 12 },
+        textStyle: { color: colores.texto, fontSize: 12 },
         formatter: (name: string) => {
           const clave = ORDEN.find((k) => ESTILO[k].etiqueta === name);
           return clave ? `${name}  ${conteos[clave]}` : name;
@@ -100,17 +106,17 @@ export function GraficaEstadoActividadesObjetivos() {
           type: 'text' as const,
           left: 'center' as const,
           top: '36%',
-          style: { text: String(total), fontSize: 34, fontWeight: 700, fill: '#0b0b0b' },
+          style: { text: String(total), fontSize: 34, fontWeight: 700, fill: colores.textoFuerte },
         },
         {
           type: 'text' as const,
           left: 'center' as const,
           top: '46%',
-          style: { text: 'actividades', fontSize: 13, fill: '#898781' },
+          style: { text: 'actividades', fontSize: 13, fill: colores.textoSuave },
         },
       ],
     }),
-    [conteos, total],
+    [conteos, total, scheme],
   );
 
   if (isLoading) {
@@ -132,7 +138,7 @@ export function GraficaEstadoActividadesObjetivos() {
       {vistaTabla ? (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: 'left', color: '#52514e', borderBottom: '1px solid #e1e0d9' }}>
+            <tr style={{ textAlign: 'left', color: colores.texto, borderBottom: `1px solid ${colores.borde}` }}>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Estado</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Actividades</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Porcentaje</th>
@@ -140,7 +146,7 @@ export function GraficaEstadoActividadesObjetivos() {
           </thead>
           <tbody>
             {ORDEN.map((clave) => (
-              <tr key={clave} style={{ borderBottom: '1px solid #f0efec' }}>
+              <tr key={clave} style={{ borderBottom: `1px solid ${colores.bordeSuave}` }}>
                 <td style={{ padding: '6px 8px' }}>
                   <span
                     style={{

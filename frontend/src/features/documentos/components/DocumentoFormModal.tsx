@@ -1,9 +1,10 @@
 import { HistoryOutlined, UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, DatePicker, Form, Input, Modal, Select, Typography, Upload, message } from 'antd';
+import { Button, DatePicker, Form, Input, Modal, Select, theme, Typography, Upload, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { fetchEmpleados } from '../../accounts/api';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import { actualizarDocumento, crearDocumento } from '../api';
 import { HistorialVersionesModal } from './HistorialVersionesModal';
 import type { Documento, DocumentoInput } from '../types';
@@ -59,6 +60,7 @@ interface Props {
 }
 
 export function DocumentoFormModal({ open, documento, onClose }: Props) {
+  const { token } = theme.useToken();
   const [form] = Form.useForm<FormValues>();
   const [archivo, setArchivo] = useState<File | null>(null);
   const [historialAbierto, setHistorialAbierto] = useState(false);
@@ -66,10 +68,10 @@ export function DocumentoFormModal({ open, documento, onClose }: Props) {
   // Empleado (no Usuario): el propietario/aprobador de un documento no necesariamente
   // tiene cuenta de acceso al sistema.
   const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results, [
+    ...(documento?.propietarios ?? []),
+    ...(documento?.aprobadores ?? []),
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -195,8 +197,8 @@ export function DocumentoFormModal({ open, documento, onClose }: Props) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                background: '#fafafa',
-                border: '1px solid #e1e0d9',
+                background: token.colorFillTertiary,
+                border: `1px solid ${token.colorBorderSecondary}`,
                 borderRadius: 6,
                 padding: '10px 12px',
               }}

@@ -1,28 +1,42 @@
 import {
   AimOutlined,
   AlertOutlined,
+  ApartmentOutlined,
+  AuditOutlined,
+  CalendarOutlined,
   CloudUploadOutlined,
   DashboardOutlined,
   ScheduleOutlined,
   DatabaseOutlined,
   FileTextOutlined,
+  FlagOutlined,
   FolderOutlined,
+  HomeOutlined,
+  IdcardOutlined,
   KeyOutlined,
+  LaptopOutlined,
   LineChartOutlined,
+  LockOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  MoonOutlined,
+  OrderedListOutlined,
   SafetyCertificateOutlined,
   SafetyOutlined,
   SolutionOutlined,
+  SunOutlined,
   TeamOutlined,
+  UserOutlined,
+  UserSwitchOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { Avatar, Badge, Button, Dropdown, Layout, Menu, type MenuProps } from 'antd';
+import { Avatar, Badge, Button, Dropdown, Layout, Menu, Tooltip, type MenuProps } from 'antd';
 import { useState, type SyntheticEvent } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { usePendientesSeguimiento } from '../../features/dashboard/pendientes';
+import { useColorScheme } from '../theme/colorScheme';
 import { BRAND, LOGO_SRC } from '../theme/brand';
 
 function ocultarSiFallaLogo(evento: SyntheticEvent<HTMLImageElement>) {
@@ -57,10 +71,10 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Seguimiento Anexo A',
     icon: <FolderOutlined />,
     children: [
-      { key: 'seguimiento-organizacionales', path: '/seguimiento-anexo-a/organizacionales', label: 'Organizacionales', icon: null },
-      { key: 'seguimiento-personas', path: '/seguimiento-anexo-a/personas', label: 'Personas', icon: null },
-      { key: 'seguimiento-fisicos', path: '/seguimiento-anexo-a/fisicos', label: 'Físicos', icon: null },
-      { key: 'seguimiento-tecnologicos', path: '/seguimiento-anexo-a/tecnologicos', label: 'Tecnológicos', icon: null },
+      { key: 'seguimiento-organizacionales', path: '/seguimiento-anexo-a/organizacionales', label: 'Organizacionales', icon: <ApartmentOutlined /> },
+      { key: 'seguimiento-personas', path: '/seguimiento-anexo-a/personas', label: 'Personas', icon: <IdcardOutlined /> },
+      { key: 'seguimiento-fisicos', path: '/seguimiento-anexo-a/fisicos', label: 'Físicos', icon: <HomeOutlined /> },
+      { key: 'seguimiento-tecnologicos', path: '/seguimiento-anexo-a/tecnologicos', label: 'Tecnológicos', icon: <LaptopOutlined /> },
     ],
   },
   {
@@ -103,14 +117,14 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Auditoría Interna',
     icon: <ScheduleOutlined />,
     children: [
-      { key: 'matriz-priorizacion-auditoria', path: '/matriz-priorizacion-auditoria', label: 'Matriz de Priorización', icon: null },
-      { key: 'programa-auditoria', path: '/programa-auditoria', label: 'Programa Anual', icon: null },
-      { key: 'auditorias', path: '/auditorias', label: 'Auditorías', icon: null },
+      { key: 'matriz-priorizacion-auditoria', path: '/matriz-priorizacion-auditoria', label: 'Matriz de Priorización', icon: <OrderedListOutlined /> },
+      { key: 'programa-auditoria', path: '/programa-auditoria', label: 'Programa Anual', icon: <CalendarOutlined /> },
+      { key: 'auditorias', path: '/auditorias', label: 'Auditorías', icon: <AuditOutlined /> },
       {
         key: 'hallazgos',
         path: '/hallazgos',
         label: 'Hallazgos de auditoría',
-        icon: null,
+        icon: <FlagOutlined />,
         perm: 'auditorias.view_hallazgo',
       },
     ],
@@ -120,11 +134,14 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Gestión de Usuarios',
     icon: <TeamOutlined />,
     children: [
-      { key: 'empleados', path: '/empleados', label: 'Empleados', icon: null, perm: 'accounts.view_empleado' },
-      { key: 'usuarios', path: '/usuarios', label: 'Usuarios', icon: null, adminOnly: true },
-      { key: 'roles', path: '/roles', label: 'Roles', icon: null, adminOnly: true },
+      { key: 'empleados', path: '/empleados', label: 'Empleados', icon: <UserOutlined />, perm: 'accounts.view_empleado' },
+      { key: 'usuarios', path: '/usuarios', label: 'Usuarios', icon: <UserSwitchOutlined />, adminOnly: true },
+      { key: 'roles', path: '/roles', label: 'Roles', icon: <LockOutlined />, adminOnly: true },
     ],
   },
+];
+
+const NAV_ITEMS_ADMINISTRACION: NavItem[] = [
   { key: 'backups', path: '/backups', label: 'Backups', icon: <CloudUploadOutlined />, adminOnly: true },
   { key: 'seguridad', path: '/seguridad', label: 'Seguridad', icon: <SafetyOutlined /> },
 ];
@@ -146,6 +163,8 @@ export function Shell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const [esMovil, setEsMovil] = useState(false);
+  const { scheme, toggle: alternarEsquema } = useColorScheme();
   const { pendientesIndicadores, pendientesActividades, pendientesTratamientos } = usePendientesSeguimiento();
   const conteosPendientes = { pendientesIndicadores, pendientesActividades, pendientesTratamientos };
 
@@ -170,7 +189,13 @@ export function Shell() {
       );
   }
 
-  const items = construir(NAV_ITEMS);
+  const itemsAdministracion = construir(NAV_ITEMS_ADMINISTRACION);
+  const items: NonNullable<MenuProps['items']> = [
+    { key: 'grupo-modulos', type: 'group', label: 'Módulos SGSI', children: construir(NAV_ITEMS) },
+    ...(itemsAdministracion.length
+      ? [{ key: 'grupo-administracion', type: 'group' as const, label: 'Administración', children: itemsAdministracion }]
+      : []),
+  ];
 
   function encontrarSeleccionado(navItems: NavItem[], pathname: string): string | undefined {
     for (const item of navItems) {
@@ -183,7 +208,10 @@ export function Shell() {
     return undefined;
   }
 
-  const selectedKey = encontrarSeleccionado(NAV_ITEMS, location.pathname) ?? 'dashboard';
+  const selectedKey =
+    encontrarSeleccionado(NAV_ITEMS, location.pathname) ??
+    encontrarSeleccionado(NAV_ITEMS_ADMINISTRACION, location.pathname) ??
+    'dashboard';
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -193,7 +221,9 @@ export function Shell() {
         onCollapse={setCollapsed}
         trigger={null}
         breakpoint="lg"
-        collapsedWidth={0}
+        onBreakpoint={setEsMovil}
+        width={248}
+        collapsedWidth={esMovil ? 0 : 80}
         style={{ position: 'sticky', top: 0, height: '100vh', overflowY: 'auto' }}
       >
         <div
@@ -233,36 +263,54 @@ export function Shell() {
             position: 'sticky',
             top: 0,
             zIndex: 10,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
           }}
         >
           <Button
             type="text"
+            className="shell-header-icon-btn"
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => setCollapsed((prev) => !prev)}
             style={{ color: '#fff' }}
           />
-          <Dropdown
-            menu={{
-              items: [
-                { key: 'cambiar-password', icon: <KeyOutlined />, label: 'Cambiar contraseña' },
-                { type: 'divider' },
-                { key: 'logout', icon: <LogoutOutlined />, label: 'Cerrar sesión' },
-              ],
-              onClick: ({ key }) => {
-                if (key === 'cambiar-password') {
-                  navigate('/cambiar-password');
-                  return;
-                }
-                logout();
-                navigate('/login');
-              },
-            }}
-          >
-            <div style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, color: '#fff' }}>
-              <Avatar size="small">{user?.nombre_completo?.charAt(0).toUpperCase() ?? '?'}</Avatar>
-              <span>{user?.nombre_completo ?? user?.email}</span>
-            </div>
-          </Dropdown>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Tooltip title={scheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}>
+              <Button
+                type="text"
+                className="shell-header-icon-btn"
+                icon={scheme === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+                onClick={alternarEsquema}
+                style={{ color: '#fff' }}
+              />
+            </Tooltip>
+            <Dropdown
+              menu={{
+                items: [
+                  { key: 'cambiar-password', icon: <KeyOutlined />, label: 'Cambiar contraseña' },
+                  { type: 'divider' },
+                  { key: 'logout', icon: <LogoutOutlined />, label: 'Cerrar sesión' },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'cambiar-password') {
+                    navigate('/cambiar-password');
+                    return;
+                  }
+                  logout();
+                  navigate('/login');
+                },
+              }}
+            >
+              <div
+                className="shell-header-user-trigger"
+                style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, color: '#fff' }}
+              >
+                <Avatar size="small" style={{ background: BRAND.orange }}>
+                  {user?.nombre_completo?.charAt(0).toUpperCase() ?? '?'}
+                </Avatar>
+                <span>{user?.nombre_completo ?? user?.email}</span>
+              </div>
+            </Dropdown>
+          </div>
         </Header>
         <Content className="app-content">
           <Outlet />

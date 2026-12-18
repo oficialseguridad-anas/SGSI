@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { fetchEmpleados } from '../../accounts/api';
 import { descargarArchivo, nombreDeArchivo } from '../../../shared/api/descargarArchivo';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import {
   actualizarSeguimiento,
   crearSeguimiento,
@@ -67,10 +68,7 @@ export function SeguimientoFormModal({ open, hallazgo, seguimiento, onClose }: P
   const queryClient = useQueryClient();
 
   const { data: empleados } = useQuery({ queryKey: ['empleados'], queryFn: fetchEmpleados, enabled: open });
-  const opcionesEmpleados = empleados?.results.map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleados?.results, seguimiento?.responsables);
 
   // La verificación de eficacia solo tiene sentido si hay al menos una evidencia de
   // cierre que la respalde: sin evidencias, el campo queda bloqueado en "No

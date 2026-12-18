@@ -1,6 +1,6 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Modal, Select, message } from 'antd';
+import { Button, Modal, Select, Typography, message } from 'antd';
 import { useState } from 'react';
 import { descargarMatrizIndicadores } from '../api';
 import type { FrecuenciaIndicador, TipoIndicador } from '../types';
@@ -65,9 +65,9 @@ export function DescargarMatrizIndicadoresModal({ open, onClose }: Props) {
       ]}
       destroyOnHidden
     >
-      <p style={{ color: '#65645f', marginTop: 0 }}>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
         Deja cada filtro vacío para incluir todos los indicadores en ese criterio.
-      </p>
+      </Typography.Paragraph>
       <div style={{ marginBottom: 14 }}>
         <label style={{ display: 'block', marginBottom: 6, fontWeight: 500 }}>Tipo de indicador</label>
         <Select

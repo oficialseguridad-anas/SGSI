@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Form, Input, Modal, Radio, message } from 'antd';
+import { DatePicker, Form, Input, Modal, Radio, message } from 'antd';
+import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { actualizarEmpleado, crearEmpleado } from '../api';
 import type { Empleado, EmpleadoInput } from '../types';
@@ -15,9 +16,12 @@ const OPCIONES_ACTIVO = [
   { value: false, label: 'No' },
 ];
 
+type FormValues = Omit<EmpleadoInput, 'fecha_inactivo'> & { fecha_inactivo: dayjs.Dayjs | null };
+
 export function EmpleadoFormModal({ open, empleado, onClose }: Props) {
-  const [form] = Form.useForm<EmpleadoInput>();
+  const [form] = Form.useForm<FormValues>();
   const queryClient = useQueryClient();
+  const activo = Form.useWatch('activo', form);
 
   useEffect(() => {
     if (!open) return;
@@ -28,15 +32,21 @@ export function EmpleadoFormModal({ open, empleado, onClose }: Props) {
         cargo: empleado.cargo,
         correo: empleado.correo,
         activo: empleado.activo,
+        fecha_inactivo: empleado.fecha_inactivo ? dayjs(empleado.fecha_inactivo) : null,
       });
     } else {
-      form.setFieldsValue({ activo: true });
+      form.setFieldsValue({ activo: true, fecha_inactivo: null });
     }
   }, [open, empleado, form]);
 
   const mutation = useMutation({
-    mutationFn: (values: EmpleadoInput) =>
-      empleado ? actualizarEmpleado(empleado.id, values) : crearEmpleado(values),
+    mutationFn: (values: FormValues) => {
+      const payload: EmpleadoInput = {
+        ...values,
+        fecha_inactivo: values.fecha_inactivo ? values.fecha_inactivo.format('YYYY-MM-DD') : null,
+      };
+      return empleado ? actualizarEmpleado(empleado.id, payload) : crearEmpleado(payload);
+    },
     onSuccess: () => {
       message.success(empleado ? 'Empleado actualizado.' : 'Empleado creado.');
       queryClient.invalidateQueries({ queryKey: ['empleados'] });
@@ -72,6 +82,15 @@ export function EmpleadoFormModal({ open, empleado, onClose }: Props) {
         <Form.Item name="activo" label="¿Activo en la organización?" rules={[{ required: true }]}>
           <Radio.Group options={OPCIONES_ACTIVO} optionType="button" buttonStyle="solid" />
         </Form.Item>
+        {activo === false && (
+          <Form.Item
+            name="fecha_inactivo"
+            label="Fecha de inactivación"
+            extra="Si la dejas vacía, se registra la fecha de hoy."
+          >
+            <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   );

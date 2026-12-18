@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, Skeleton } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
+import { coloresTextoGrafica } from '../../../shared/theme/chartColors';
+import { useColorScheme } from '../../../shared/theme/colorScheme';
 import { fetchRiesgos } from '../../riesgos/api';
 import { COLOR_NIVEL_RIESGO, NOMBRE_NIVEL_RIESGO, type NivelDeRiesgo } from '../../riesgos/nivelRiesgo';
 
@@ -31,6 +33,10 @@ export function GraficaRiesgosPorNivel() {
 
   const total = ORDEN.reduce((suma, nivel) => suma + conteos[nivel], 0);
 
+  const { scheme } = useColorScheme();
+
+  const colores = coloresTextoGrafica(scheme);
+
   const opcionGrafica = useMemo(
     () => ({
       animationDuration: 900,
@@ -55,7 +61,7 @@ export function GraficaRiesgosPorNivel() {
         data: ORDEN.map((nivel) => NOMBRE_NIVEL_RIESGO[nivel]),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#52514e', fontSize: 13, fontWeight: 500 },
+        axisLabel: { color: colores.texto, fontSize: 13, fontWeight: 500 },
       },
       series: [
         {
@@ -67,7 +73,7 @@ export function GraficaRiesgosPorNivel() {
             position: 'right' as const,
             fontWeight: 700,
             fontSize: 13,
-            color: '#0b0b0b',
+            color: colores.textoFuerte,
           },
           itemStyle: {
             borderRadius: [0, 8, 8, 0],
@@ -100,11 +106,11 @@ export function GraficaRiesgosPorNivel() {
           type: 'text' as const,
           right: 8,
           top: 0,
-          style: { text: `${total} riesgos`, fontSize: 12, fill: '#898781' },
+          style: { text: `${total} riesgos`, fontSize: 12, fill: colores.textoSuave },
         },
       ],
     }),
-    [conteos, total],
+    [conteos, total, scheme],
   );
 
   if (isLoading) {
@@ -126,7 +132,7 @@ export function GraficaRiesgosPorNivel() {
       {vistaTabla ? (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: 'left', color: '#52514e', borderBottom: '1px solid #e1e0d9' }}>
+            <tr style={{ textAlign: 'left', color: colores.texto, borderBottom: `1px solid ${colores.borde}` }}>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Nivel</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Riesgos</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Porcentaje</th>
@@ -134,7 +140,7 @@ export function GraficaRiesgosPorNivel() {
           </thead>
           <tbody>
             {ORDEN.map((nivel) => (
-              <tr key={nivel} style={{ borderBottom: '1px solid #f0efec' }}>
+              <tr key={nivel} style={{ borderBottom: `1px solid ${colores.bordeSuave}` }}>
                 <td style={{ padding: '6px 8px' }}>
                   <span
                     style={{

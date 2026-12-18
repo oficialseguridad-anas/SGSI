@@ -1,6 +1,6 @@
 import { EyeOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Col, Empty, Input, Popconfirm, Row, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Col, Empty, Input, Popconfirm, Row, Space, Table, Tag, theme, Typography, message } from 'antd';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { ErrorCarga } from '../../../shared/components/ErrorCarga';
@@ -61,6 +61,7 @@ function TarjetaKpi({
   seleccionada: boolean;
   onClick: () => void;
 }) {
+  const { token } = theme.useToken();
   return (
     <Card
       size="small"
@@ -77,8 +78,8 @@ function TarjetaKpi({
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 12 }}>
         <div style={{ width: 4, borderRadius: 2, background: color }} />
         <div>
-          <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, color: '#1a1a1a' }}>{valor}</div>
-          <div style={{ fontSize: 12.5, color: '#4a4944' }}>{etiqueta}</div>
+          <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, color: token.colorText }}>{valor}</div>
+          <div style={{ fontSize: 12.5, color: token.colorTextSecondary }}>{etiqueta}</div>
         </div>
       </div>
     </Card>

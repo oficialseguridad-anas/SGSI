@@ -1,6 +1,6 @@
 import { UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, DatePicker, Form, Input, InputNumber, Modal, Select, Tag, Typography, Upload, message } from 'antd';
+import { Button, DatePicker, Form, Input, InputNumber, Modal, Select, Tag, theme, Typography, Upload, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { actualizarSeguimiento, crearSeguimiento } from '../api';
@@ -32,6 +32,7 @@ interface Props {
 }
 
 export function SeguimientoFormModal({ open, indicador, seguimiento, onClose }: Props) {
+  const { token } = theme.useToken();
   const [form] = Form.useForm<FormValues>();
   const [archivo, setArchivo] = useState<File | null>(null);
   const queryClient = useQueryClient();
@@ -142,7 +143,7 @@ export function SeguimientoFormModal({ open, indicador, seguimiento, onClose }: 
         {indicador && (
           <Typography.Paragraph
             type="secondary"
-            style={{ background: '#f5f5f5', padding: '8px 12px', borderRadius: 4, marginBottom: 16 }}
+            style={{ background: token.colorFillTertiary, padding: '8px 12px', borderRadius: 4, marginBottom: 16 }}
           >
             <Typography.Text strong>Fórmula: </Typography.Text>
             {indicador.formula || 'No definida.'}

@@ -16,6 +16,7 @@ import {
   Table,
   Tabs,
   Tag,
+  theme,
   TimePicker,
   Typography,
   message,
@@ -25,6 +26,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../app/AuthContext';
 import { BRAND } from '../../../shared/theme/brand';
 import { fetchEmpleados } from '../../accounts/api';
+import { construirOpcionesEmpleados } from '../../../shared/utils/opcionesEmpleados';
 import { fetchProcesos } from '../../activos/api';
 import { fetchHallazgos } from '../../auditorias/api';
 import { SeguimientoFormModal } from '../../auditorias/components/SeguimientoFormModal';
@@ -114,6 +116,7 @@ type FormValues = {
 };
 
 export function AuditoriaDetalleDrawer({ auditoriaId, onClose }: Props) {
+  const { token } = theme.useToken();
   const { user, hasPerm } = useAuth();
   const esAdministrador = Boolean(user?.is_superuser);
   const queryClient = useQueryClient();
@@ -422,10 +425,11 @@ export function AuditoriaDetalleDrawer({ auditoriaId, onClose }: Props) {
     .map((id) => hallazgosData?.results.find((h) => h.id === id))
     .filter((h): h is Hallazgo => h !== undefined && h.id !== hallazgoSeleccionado);
 
-  const opcionesEmpleados = (empleadosData?.results ?? []).map((e) => ({
-    value: e.id,
-    label: e.cargo ? `${e.nombre_completo} (${e.cargo})` : e.nombre_completo,
-  }));
+  const opcionesEmpleados = construirOpcionesEmpleados(empleadosData?.results, [
+    auditoria?.auditor_lider,
+    ...(auditoria?.equipo_auditor ?? []),
+    auditoria?.aprobado_por,
+  ]);
   const opcionesProcesos = (procesosData?.results ?? []).map((p) => ({ value: p.id, label: p.nombre }));
   const soloLectura = auditoria?.estado === 'CERRADA' && !esAdministrador;
   const puedeEditar = hasPerm('auditorias.change_auditoria') && !soloLectura;
@@ -708,7 +712,7 @@ export function AuditoriaDetalleDrawer({ auditoriaId, onClose }: Props) {
         <Empty description="Sin items registrados." />
       ) : (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, borderBottom: '1px solid #f0f0f0', marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, borderBottom: `1px solid ${token.colorBorderSecondary}`, marginBottom: 12 }}>
             <Button type="text" size="small" icon={<LeftOutlined />} onClick={() => desplazarTabsChecklist(-240)} style={{ flexShrink: 0 }} />
             <div ref={checklistScrollRef} style={{ display: 'flex', overflowX: 'auto', scrollBehavior: 'smooth', flex: 1 }}>
               {gruposChecklist.map((grupo) => {
@@ -725,7 +729,7 @@ export function AuditoriaDetalleDrawer({ auditoriaId, onClose }: Props) {
                       background: 'none',
                       cursor: 'pointer',
                       fontSize: 14,
-                      color: activo ? BRAND.tealDark : '#1a1a1a',
+                      color: activo ? BRAND.tealDark : token.colorText,
                       fontWeight: activo ? 600 : 400,
                       borderBottom: activo ? `2px solid ${BRAND.tealDark}` : '2px solid transparent',
                       whiteSpace: 'nowrap',
@@ -867,7 +871,7 @@ export function AuditoriaDetalleDrawer({ auditoriaId, onClose }: Props) {
             {hallazgosSugeridos.map((h) => (
               <div
                 key={h.id}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 8, border: '1px solid #f0f0f0', borderRadius: 6 }}
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 8, border: `1px solid ${token.colorBorderSecondary}`, borderRadius: 6 }}
               >
                 <div>
                   <Space size={6}>
@@ -930,7 +934,7 @@ export function AuditoriaDetalleDrawer({ auditoriaId, onClose }: Props) {
         }))}
       />
       {hallazgoAsignado && (
-        <div style={{ marginTop: 16, padding: 12, background: '#fafafa', borderRadius: 6 }}>
+        <div style={{ marginTop: 16, padding: 12, background: token.colorFillTertiary, borderRadius: 6 }}>
           <Space size={6} wrap>
             <Tag
               color={COLOR_ESTADO_HALLAZGO[hallazgoAsignado.estado]}

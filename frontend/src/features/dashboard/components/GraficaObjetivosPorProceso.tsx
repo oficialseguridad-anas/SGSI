@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, Skeleton } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
+import { coloresTextoGrafica } from '../../../shared/theme/chartColors';
+import { useColorScheme } from '../../../shared/theme/colorScheme';
 import { fetchObjetivos } from '../../objetivos/api';
 
 // Paleta categórica validada (mismos 7 primeros slots que GraficaActivosPorClase) — orden fijo,
@@ -37,6 +39,10 @@ export function GraficaObjetivosPorProceso() {
   const total = filas.reduce((suma, fila) => suma + fila.total, 0);
   const ordenAscendente = [...filas].reverse();
 
+  const { scheme } = useColorScheme();
+
+  const colores = coloresTextoGrafica(scheme);
+
   const opcionGrafica = useMemo(
     () => ({
       animationDuration: 900,
@@ -61,14 +67,14 @@ export function GraficaObjetivosPorProceso() {
         data: ordenAscendente.map((f) => f.proceso),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: '#52514e', fontSize: 12, fontWeight: 500 },
+        axisLabel: { color: colores.texto, fontSize: 12, fontWeight: 500 },
       },
       series: [
         {
           name: 'Objetivos por proceso',
           type: 'bar' as const,
           barWidth: '55%',
-          label: { show: true, position: 'right' as const, fontWeight: 700, fontSize: 13, color: '#0b0b0b' },
+          label: { show: true, position: 'right' as const, fontWeight: 700, fontSize: 13, color: colores.textoFuerte },
           itemStyle: { borderRadius: [0, 8, 8, 0], shadowBlur: 10, shadowColor: 'rgba(11,11,11,0.14)' },
           emphasis: { itemStyle: { shadowBlur: 18, shadowColor: 'rgba(11,11,11,0.30)' } },
           data: ordenAscendente.map((f) => ({
@@ -94,11 +100,11 @@ export function GraficaObjetivosPorProceso() {
           type: 'text' as const,
           right: 8,
           top: 0,
-          style: { text: `${total} vínculos`, fontSize: 12, fill: '#898781' },
+          style: { text: `${total} vínculos`, fontSize: 12, fill: colores.textoSuave },
         },
       ],
     }),
-    [ordenAscendente, total],
+    [ordenAscendente, total, scheme],
   );
 
   if (isLoading) {
@@ -120,7 +126,7 @@ export function GraficaObjetivosPorProceso() {
       {vistaTabla ? (
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ textAlign: 'left', color: '#52514e', borderBottom: '1px solid #e1e0d9' }}>
+            <tr style={{ textAlign: 'left', color: colores.texto, borderBottom: `1px solid ${colores.borde}` }}>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Proceso</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Objetivos</th>
               <th style={{ padding: '6px 8px', fontWeight: 500 }}>Porcentaje</th>
@@ -128,7 +134,7 @@ export function GraficaObjetivosPorProceso() {
           </thead>
           <tbody>
             {filas.map((fila) => (
-              <tr key={fila.proceso} style={{ borderBottom: '1px solid #f0efec' }}>
+              <tr key={fila.proceso} style={{ borderBottom: `1px solid ${colores.bordeSuave}` }}>
                 <td style={{ padding: '6px 8px' }}>
                   <span
                     style={{
